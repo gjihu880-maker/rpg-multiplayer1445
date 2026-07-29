@@ -1,0 +1,13 @@
+{
+  "name": "rpg-multiplayer",
+  "version": "1.0.0",
+  "description": "돼지 용사전 - 멀티플레이 1단계 (서로 보이고 함께 이동)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}

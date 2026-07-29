@@ -1,0 +1,3793 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>돼지 용사전 - RPG</title>
+<style>
+  :root{
+    --gold:#e8c15a;
+    --panel:#141019ee;
+    --panel-border:#3a2e55;
+    --hp:#e5445f;
+    --exp:#4fc3f7;
+    --awaken:#ff9d3d;
+  }
+  html,body{margin:0;padding:0;overflow:hidden;background:#05030a;
+    font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#eee;}
+  #canvasWrap{position:fixed;inset:0;}
+  canvas{display:block;}
+
+  /* ---------- 캐릭터 선택 화면 ---------- */
+  #selectScreen{
+    position:fixed;inset:0;z-index:50;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center, #221a35 0%, #08060f 75%);
+  }
+  #selectScreen h1{
+    font-size:42px;letter-spacing:4px;color:var(--gold);
+    text-shadow:0 0 18px rgba(232,193,90,.6);margin-bottom:6px;
+  }
+  #selectScreen p.sub{color:#a89bd1;margin-bottom:34px;letter-spacing:1px;}
+  #nicknameRow{display:flex;align-items:center;gap:10px;margin:-18px 0 26px;}
+  #nicknameRow label{color:#e8c15a;font-size:14px;letter-spacing:1px;}
+  #nicknameInput{
+    width:220px;padding:10px 14px;border-radius:10px;border:2px solid var(--panel-border);
+    background:#1a1428;color:#eee;font-size:15px;outline:none;transition:.15s;
+    font-family:inherit;
+  }
+  #nicknameInput:focus{border-color:var(--gold);box-shadow:0 0 12px rgba(232,193,90,.35);}
+  #nicknameInput::placeholder{color:#6c6188;}
+  #classGrid{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;max-width:1100px;padding:0 20px;}
+  .classCard{
+    width:230px;background:var(--panel);border:2px solid var(--panel-border);
+    border-radius:14px;padding:18px;cursor:pointer;transition:.18s;text-align:center;
+  }
+  .classCard:hover{transform:translateY(-8px);border-color:var(--gold);box-shadow:0 10px 30px rgba(232,193,90,.25);}
+  .classCard .icon{width:74px;height:74px;border-radius:50%;margin:0 auto 12px;
+    display:flex;align-items:center;justify-content:center;font-size:32px;border:2px solid rgba(255,255,255,.25);}
+  .classCard h3{margin:6px 0 2px;font-size:20px;}
+  .classCard .desc{font-size:12px;color:#bbb;min-height:48px;line-height:1.5;margin:8px 0;}
+  .classCard .statline{font-size:11px;color:#8f88ab;margin-bottom:4px;}
+  .classCard .skillline{font-size:12px;color:var(--gold);margin-top:8px;border-top:1px dashed #3a2e55;padding-top:8px;}
+  .classCard .awakenline{font-size:11px;color:var(--awaken);margin-top:4px;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none;font-size:13px;}
+  #topLeft{position:absolute;top:18px;left:18px;width:320px;background:var(--panel);
+    border:1px solid var(--panel-border);border-radius:12px;padding:16px 18px;}
+  #className{font-weight:bold;color:var(--gold);font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+  .barRow{margin-bottom:10px;}
+  .barRow:last-child{margin-bottom:0;}
+  .barLabel{display:flex;justify-content:space-between;font-size:12px;color:#ddd;margin-bottom:4px;letter-spacing:.3px;}
+  .barBg{height:14px;background:#241c34;border-radius:7px;overflow:hidden;border:1px solid #3a2e55;}
+  .barFill{height:100%;transition:width .15s;}
+  #hpFill{background:linear-gradient(90deg,#ff4d6a,var(--hp));}
+  #expFill{background:linear-gradient(90deg,#37b8ff,var(--exp));}
+  #awakenFill{background:linear-gradient(90deg,#ffce54,var(--awaken));}
+
+  #fieldTag{position:absolute;top:18px;left:356px;background:var(--panel);border:1px solid var(--panel-border);
+    border-radius:10px;padding:10px 16px;font-size:13px;color:#cfc4ee;}
+  #fieldTag b{color:#ffce7d;font-size:14px;}
+
+  #skillBar{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);
+    display:flex;gap:18px;}
+  .skillSlot{width:74px;height:74px;background:var(--panel);border:2px solid var(--panel-border);
+    border-radius:12px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:12.5px;gap:2px;padding:4px;text-align:center;}
+  .skillSlot .key{position:absolute;top:3px;left:6px;font-size:10.5px;color:var(--gold);font-weight:bold;}
+  .skillSlot .cd{position:absolute;inset:0;background:rgba(0,0,0,.7);border-radius:10px;
+    display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;color:#fff;}
+  .skillSlot.ready{border-color:var(--gold);box-shadow:0 0 10px rgba(232,193,90,.4);}
+  .skillSlot.awakenReady{border-color:var(--awaken);box-shadow:0 0 14px rgba(255,157,61,.7);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 8px rgba(255,157,61,.5);}50%{box-shadow:0 0 20px rgba(255,157,61,.9);}}
+
+  #goldBox{position:absolute;top:18px;right:18px;background:var(--panel);border:1px solid var(--panel-border);
+    border-radius:10px;padding:12px 18px;font-size:16px;color:var(--gold);font-weight:bold;}
+
+  #statBtn{position:absolute;top:76px;right:18px;background:var(--panel);border:1px solid var(--panel-border);
+    color:#e8dcff;border-radius:10px;padding:8px 16px;font-size:12.5px;pointer-events:auto;cursor:pointer;}
+  #statBtn:hover{border-color:var(--gold);color:var(--gold);}
+  #statBtn .pts{color:#ff9d3d;font-weight:bold;}
+
+  #saveBtn{position:absolute;top:122px;right:18px;background:var(--panel);border:1px solid var(--panel-border);
+    color:#e8dcff;border-radius:10px;padding:8px 16px;font-size:12.5px;pointer-events:auto;cursor:pointer;}
+  #saveBtn:hover{border-color:#7dffb0;color:#7dffb0;}
+  #saveToast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:rgba(20,16,25,.9);
+    border:1px solid #7dffb0;color:#7dffb0;padding:8px 20px;border-radius:20px;font-size:13px;
+    z-index:80;opacity:0;transition:opacity .3s ease;pointer-events:none;}
+  #saveToast.show{opacity:1;}
+
+  #continueBtn{margin-top:18px;background:none;border:1px solid #7dffb0;color:#7dffb0;
+    padding:10px 22px;border-radius:10px;cursor:pointer;font-size:13px;}
+  #continueBtn:hover{background:rgba(125,255,176,.12);}
+
+  #hint{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);color:#cfc4ee;font-size:12.5px;
+    background:rgba(20,16,25,.75);padding:8px 18px;border-radius:20px;white-space:nowrap;letter-spacing:.2px;}
+
+  #levelPopup{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);
+    font-size:38px;color:var(--gold);text-shadow:0 0 20px rgba(232,193,90,.9);opacity:0;font-weight:bold;letter-spacing:2px;}
+
+  /* ---------- 필드 이동 배너 / 안내 화살표 ---------- */
+  #fieldBanner{position:absolute;top:18%;left:50%;transform:translate(-50%,-50%) scale(.9);
+    background:rgba(20,14,10,.85);border:2px solid var(--gold);border-radius:14px;padding:16px 30px;
+    text-align:center;opacity:0;transition:opacity .5s ease, transform .5s ease;}
+  #fieldBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+  #fieldBanner .t1{color:var(--gold);font-size:20px;font-weight:bold;letter-spacing:1px;text-shadow:0 0 12px rgba(232,193,90,.8);}
+  #fieldBanner .t2{color:#ddd;font-size:12.5px;margin-top:4px;}
+
+  #guideArrow{position:absolute;top:50%;left:50%;width:0;height:0;opacity:0;transition:opacity .4s ease;}
+  #guideArrow svg{position:absolute;left:-26px;top:-120px;filter:drop-shadow(0 0 8px rgba(255,206,84,.8));}
+  #guideArrow.show{opacity:1;}
+  #guideArrow .glabel{position:absolute;left:-70px;top:-150px;width:140px;text-align:center;
+    color:#ffce54;font-size:11.5px;font-weight:bold;text-shadow:0 0 6px #000;}
+
+  #bossBar{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:420px;display:none;}
+  #bossBar .bname{text-align:center;color:#ff6a6a;font-weight:bold;font-size:14px;margin-bottom:4px;text-shadow:0 0 8px rgba(255,60,60,.7);letter-spacing:1px;}
+  #bossBar .bbg{height:16px;background:#2a1015;border:1px solid #6a1f28;border-radius:8px;overflow:hidden;}
+  #bossBar .bfill{height:100%;background:linear-gradient(90deg,#8a1020,#ff3355);transition:width .15s;}
+
+  #bossCooldown{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:none;
+    background:var(--panel);border:1px solid var(--panel-border);border-radius:10px;
+    padding:9px 18px;font-size:12.5px;color:#cfc4ee;white-space:nowrap;text-align:center;}
+  #bossCooldown b{color:#ff8a8a;font-size:14px;letter-spacing:.5px;}
+
+  /* ---------- 스탯 패널 ---------- */
+  #statsPanel{position:fixed;inset:0;z-index:41;display:none;align-items:center;justify-content:center;background:rgba(4,2,10,.7);}
+  #statsPanelBox{width:380px;background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:22px;}
+  #statsPanelBox h2{margin:0 0 4px;color:var(--gold);text-align:center;}
+  #statsPanelBox .subtitle{text-align:center;color:#a89bd1;font-size:12px;margin-bottom:14px;}
+  .statRow{display:flex;align-items:center;gap:12px;background:#1d1730;border:1px solid #3a2e55;
+    border-radius:10px;padding:12px 14px;margin-bottom:10px;}
+  .statRow .sicon{width:36px;text-align:center;font-size:20px;}
+  .statRow .sinfo{flex:1;}
+  .statRow .sname{font-weight:bold;font-size:14px;}
+  .statRow .sdesc{font-size:11px;color:#aaa;margin-top:2px;}
+  .statRow .sval{font-size:18px;font-weight:bold;color:var(--gold);min-width:34px;text-align:center;}
+  .statPlus{background:linear-gradient(180deg,#ffdd88,var(--gold));border:none;color:#241a05;font-weight:bold;
+    width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px;}
+  .statPlus:disabled{background:#443c58;color:#888;cursor:not-allowed;}
+  #closeStats{display:block;margin:14px auto 0;background:none;border:1px solid #6a5c94;color:#ccc;
+    padding:8px 20px;border-radius:20px;cursor:pointer;}
+
+  /* ---------- 상점 ---------- */
+  #shop{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+    background:rgba(4,2,10,.7);}
+  #shopPanel{width:420px;background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:22px;}
+  #shopPanel h2{margin:0 0 4px;color:var(--gold);text-align:center;}
+  #shopPanel .subtitle{text-align:center;color:#a89bd1;font-size:12px;margin-bottom:16px;}
+  .shopItem{display:flex;align-items:center;gap:12px;background:#1d1730;border:1px solid #3a2e55;
+    border-radius:10px;padding:12px;margin-bottom:10px;}
+  .shopItem .icon{width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-size:22px;background:#2b2245;flex-shrink:0;}
+  .shopItem .info{flex:1;}
+  .shopItem .name{font-weight:bold;font-size:14px;}
+  .shopItem .desc{font-size:11px;color:#aaa;margin-top:2px;}
+  .shopItem .lvl{font-size:11px;color:var(--gold);margin-top:2px;}
+  .buyBtn{background:linear-gradient(180deg,#ffdd88,var(--gold));border:none;color:#241a05;font-weight:bold;
+    padding:8px 12px;border-radius:8px;cursor:pointer;font-size:12px;}
+  .buyBtn:disabled{background:#443c58;color:#888;cursor:not-allowed;}
+  #closeShop{display:block;margin:14px auto 0;background:none;border:1px solid #6a5c94;color:#ccc;
+    padding:8px 20px;border-radius:20px;cursor:pointer;}
+
+  /* ---------- 사망 화면 ---------- */
+  #deadScreen{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+    flex-direction:column;background:rgba(10,2,4,.85);}
+  #deadScreen h1{color:#ff5566;font-size:44px;margin-bottom:10px;letter-spacing:3px;}
+  #deadScreen button{margin-top:18px;background:var(--gold);border:none;padding:12px 26px;border-radius:10px;
+    font-weight:bold;font-size:15px;cursor:pointer;}
+  #dmgLayer{position:fixed;inset:0;pointer-events:none;z-index:30;}
+</style>
+</head>
+<body>
+
+<div id="canvasWrap"></div>
+<div id="saveToast">💾 게임이 저장되었습니다</div>
+
+<!-- 캐릭터 선택 -->
+<div id="selectScreen">
+  <h1>돼지 용사전</h1>
+  <p class="sub">직업을 선택하세요</p>
+  <div id="nicknameRow">
+    <label for="nicknameInput">닉네임</label>
+    <input id="nicknameInput" type="text" maxlength="10" placeholder="다른 사람들에게 보여질 이름">
+  </div>
+  <div id="classGrid"></div>
+  <button id="continueBtn" style="display:none;">이어하기 (저장된 게임 불러오기)</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="topLeft">
+    <div id="className"><span id="classNameText">-</span><span id="lvText">Lv.1</span></div>
+    <div class="barRow">
+      <div class="barLabel"><span>HP</span><span id="hpText">0/0</span></div>
+      <div class="barBg"><div id="hpFill" class="barFill" style="width:100%"></div></div>
+    </div>
+    <div class="barRow">
+      <div class="barLabel"><span>EXP</span><span id="expText">0/0</span></div>
+      <div class="barBg"><div id="expFill" class="barFill" style="width:0%"></div></div>
+    </div>
+    <div class="barRow">
+      <div class="barLabel"><span id="awakenLabel">각성 게이지</span><span id="awakenText">0%</span></div>
+      <div class="barBg"><div id="awakenFill" class="barFill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div id="fieldTag">사냥터 <b id="fieldNameText">-</b></div>
+
+  <div id="goldBox">💰 <span id="goldText">0</span> G</div>
+  <div id="statBtn" onclick="toggleStats()">📊 스탯 <span class="pts" id="statPtsText"></span></div>
+  <div id="saveBtn" onclick="saveGame()">💾 저장</div>
+
+  <div id="skillBar">
+    <div class="skillSlot" id="slotBasic"><span class="key">SPACE</span><span>공격</span></div>
+    <div class="skillSlot" id="slotSkill"><span class="key">Q</span><span id="skillNameText">스킬</span></div>
+    <div class="skillSlot" id="slotItem" style="display:none"><span class="key">E</span><span id="itemNameText">아이템</span></div>
+    <div class="skillSlot" id="slotAwaken"><span class="key">R</span><span>각성</span></div>
+  </div>
+
+  <div id="hint">WASD 이동 · SPACE 공격 · Q 스킬 · E 아이템/스킬 · R 각성(게이지 100%) · B 상점 · C 스탯 · 화면 클릭 시 마우스 고정 & 회전(ESC로 해제)</div>
+  <div id="levelPopup">LEVEL UP!</div>
+
+  <div id="fieldBanner"><div class="t1" id="fieldBannerT1">다음 사냥터로 이동할 수 있습니다!</div><div class="t2" id="fieldBannerT2"></div></div>
+  <div id="guideArrow">
+    <div class="glabel" id="guideArrowLabel">다음 사냥터</div>
+    <svg width="52" height="90" viewBox="0 0 52 90">
+      <polygon points="26,0 52,40 34,40 34,90 18,90 18,40 0,40" fill="#ffce54" stroke="#7a4a00" stroke-width="2"/>
+    </svg>
+  </div>
+
+  <div id="bossBar">
+    <div class="bname" id="bossNameText">필드 보스</div>
+    <div class="bbg"><div class="bfill" id="bossFill" style="width:100%"></div></div>
+  </div>
+  <div id="bossCooldown">다음 필드보스 등장까지 <b id="bossCdText">0:00</b></div>
+</div>
+
+<div id="dmgLayer"></div>
+
+<!-- 상점 -->
+<div id="shop">
+  <div id="shopPanel">
+    <h2>대장간 &amp; 잡화상</h2>
+    <div class="subtitle">보유 골드: <span id="shopGold">0</span> G</div>
+    <div id="shopItems"></div>
+    <button id="closeShop">닫기 (ESC)</button>
+  </div>
+</div>
+
+<!-- 스탯 패널 -->
+<div id="statsPanel">
+  <div id="statsPanelBox">
+    <h2>능력치</h2>
+    <div class="subtitle">남은 포인트: <span id="statsRemainText" style="color:#ff9d3d;font-weight:bold;">0</span></div>
+    <div id="statsRows"></div>
+    <button id="closeStats">닫기 (ESC)</button>
+  </div>
+</div>
+
+<!-- 사망 화면 -->
+<div id="deadScreen">
+  <h1>쓰러졌습니다...</h1>
+  <div id="deadDesc" style="color:#ccc">골드 일부를 잃었습니다.</div>
+  <button id="respawnBtn">부활하기</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- 멀티플레이 서버(server.js)가 이 파일을 정적 파일로 서빙할 때만 /socket.io/socket.io.js 가 존재함 -->
+<script src="/socket.io/socket.io.js"></script>
+<script>
+/* ==================================================================================
+   RPG GAME - three.js
+   ================================================================================== */
+
+/* ---------------- 클래스 데이터 ---------------- */
+const CLASS_DATA = {
+  warrior: {
+    key:'warrior', name:'전사', icon:'⚔️', color:0xb9c2cf, accent:0xff5555,
+    baseHp:130, baseAtk:16, speed:6.2, atkRange:2.6,
+    skillName:'강타', skillDesc:'전방을 강하게 내리쳐 큰 피해를 준다', skillCooldown:3.2,
+    shopItemName:'회전베기 스킬', shopItemIcon:'🌀', shopItemDesc:'구매 시 E키로 사용 가능한 광역 스킬을 습득한다',
+    awakenName:'버서커 각성', awakenShout:'분노가 폭발한다!!', awakenDesc:'스킬을 3번 적중시키면 게이지가 가득 찬다',
+  },
+  mage: {
+    key:'mage', name:'마법사', icon:'🔮', color:0x9d7bff, accent:0x66d9ff,
+    baseHp:85, baseAtk:11, speed:5.6, atkRange:2.2,
+    skillName:'파이어볼', skillDesc:'화염구를 발사해 관통 피해를 입힌다', skillCooldown:2.4,
+    shopItemName:'마법봉', shopItemIcon:'🪄', shopItemDesc:'마법 위력이 증가한다',
+    awakenName:'대마법 각성', awakenShout:'마력이 폭주한다!!', awakenDesc:'파이어볼을 여러 번 적중시키면 각성한다',
+  },
+  fairy: {
+    key:'fairy', name:'요정', icon:'🧚', color:0x7dffb0, accent:0xffe37d,
+    baseHp:95, baseAtk:9, speed:6.8, atkRange:2.2,
+    skillName:'축복의 빛', skillDesc:'스스로를 치유하고 잠시 공격력이 오른다', skillCooldown:4.2,
+    shopItemName:'마력의 결정체', shopItemIcon:'💎', shopItemDesc:'스킬 재사용 대기시간이 줄어든다',
+    awakenName:'천사 각성', awakenShout:'날개가 빛난다!!', awakenDesc:'축복을 여러 번 사용하면 각성한다',
+  },
+  hyunjiho: {
+    key:'hyunjiho', name:'현지호', icon:'🐷', color:0xff9fc4, accent:0xffd27d,
+    baseHp:155, baseAtk:13, speed:5.4, atkRange:2.4,
+    skillName:'진흙탕 구르기', skillDesc:'앞으로 굴러 무적 상태가 되며 부딪힌 적에게 피해', skillCooldown:3.0,
+    shopItemName:'이예린', shopItemIcon:'💌', shopItemDesc:'"예린아 좋아해!" 글씨를 날려 적을 공격한다 (구매 시 활성 스킬 습득)',
+    awakenName:'예린아 사랑해', awakenShout:'예린아 사랑해!!!', awakenDesc:'진흙탕 구르기로 몬스터를 여러 번 맞히면 각성한다',
+  },
+  choi: {
+    key:'choi', name:'최종우', icon:'🌙', color:0xc8d4e8, accent:0x8fb6ff,
+    baseHp:120, baseAtk:14, speed:6.0, atkRange:2.3,
+    skillName:'낙석 주의', skillDesc:'하늘에서 작은 달 파편들을 떨어뜨려 일대에 피해를 준다', skillCooldown:2.8,
+    shopItemName:'달 추락', shopItemIcon:'🌕', shopItemDesc:'하늘에서 "하름"이라 적힌 거대한 달이 떨어져 일대를 초토화시킨다 (구매 시 E키 활성 스킬)',
+    awakenName:'행성 파괴', awakenShout:'은하가 내 손에 무너진다!!!', awakenDesc:'달 파편을 여러 번 적중시키면 각성한다',
+  },
+};
+
+/* ---------------- 슈퍼 환생 데이터 ----------------
+   상점에서 초고가로 구매 가능. 구매 시 레벨이 초기화되고 외형/스킬 전부가 새로운 초월 버전으로 바뀐다. */
+const SUPER_DATA = {
+  warrior: {
+    name:'전사 (멸신자)', color:0xffe08a, accent:0xff3355,
+    skillName:'천벌의 심판', skillDesc:'하늘에서 심판의 빛기둥이 떨어져 광역 대폭발을 일으킨다',
+    shopItemName:'멸신의 정령검', shopItemIcon:'⚡', shopItemDesc:'구매 시 E키로 사용 가능 - 검의 정령들을 소환해 사방을 난도질한다',
+    awakenName:'종말 각성', awakenShout:'모든 것을 멸하리라!!!',
+  },
+  mage: {
+    name:'마법사 (재앙의 현자)', color:0x2a1650, accent:0xaa00ff,
+    skillName:'차원 붕괴', skillDesc:'주변 공간을 붕괴시켜 블랙홀급 폭발 피해를 입힌다',
+    shopItemName:'금단의 마도서', shopItemIcon:'📕', shopItemDesc:'구매 시 E키로 사용 가능 - 운석을 소환해 전방 일대를 불바다로 만든다',
+    awakenName:'재앙 각성', awakenShout:'세상이 무너진다!!!',
+  },
+  fairy: {
+    name:'요정 (타천사)', color:0x1a0a2a, accent:0xff4de0,
+    skillName:'심판의 깃털', skillDesc:'검은 깃털 폭풍을 일으켜 광역 피해와 강력한 자가 회복을 동시에 얻는다',
+    shopItemName:'타락한 성배', shopItemIcon:'🍷', shopItemDesc:'구매 시 E키로 사용 가능 - 성역을 소환해 지속적으로 적을 불태운다',
+    awakenName:'타천 각성', awakenShout:'더 이상 천사가 아니다!!!',
+  },
+  hyunjiho: {
+    name:'현지호 (예린바라기)', color:0xff6fae, accent:0xffe37d,
+    skillName:'예린아 나랑 결혼하자', skillDesc:'미친듯한 파장을 내뿜어 광역에 큰 피해를 준다',
+    shopItemName:'예린아 우리 신혼집이야', shopItemIcon:'🏠', shopItemDesc:'구매 시 E키로 사용 가능 - 하늘에서 아주 큰 집 한 채가 떨어져 일대를 초토화시킨다',
+    awakenName:'예린아 내 자동차야', awakenShout:'예린아 내 자동차야!!!',
+  },
+  choi: {
+    name:'최종우 (달의 지배자)', color:0xdfe9ff, accent:0xc4a3ff,
+    skillName:'달 추락 주의', skillDesc:'하늘에서 아주 큰 달을 여러 개 떨어뜨려 일대를 짓뭉갠다',
+    shopItemName:'행성 파괴 달', shopItemIcon:'🌑', shopItemDesc:'구매 시 E키로 사용 가능 - 필드를 덮칠 수 있는 무지막지하게 큰 달이 일대를 초토화시킨다',
+    awakenName:'우주 파괴', awakenShout:'우주의 끝에서 달이 쏟아진다!!!',
+  },
+};
+
+/* ---------------- 필드(사냥터) 데이터 ---------------- */
+const FIELD_DATA = [
+  { name:'국경의 숲', minLevel:1,  ground:0x35543a, fog:0x1c1430, fogNear:25, fogFar:75,
+    boss:{ name:'숲의 폭군 그린혼', icon:'🐗', hpMult:9, atkMult:2.0, scale:2.1, color:0x2e7d3a } },
+  { name:'잊혀진 폐허', minLevel:6,  ground:0x555060, fog:0x241c30, fogNear:22, fogFar:70,
+    boss:{ name:'폐허의 파수병 골렘', icon:'🗿', hpMult:11, atkMult:2.2, scale:2.4, color:0x8a8378 } },
+  { name:'서리 협곡', minLevel:12, ground:0xaebfd6, fog:0x1a2436, fogNear:20, fogFar:65,
+    boss:{ name:'빙결의 여왕 프리지아', icon:'❄️', hpMult:13, atkMult:2.4, scale:2.3, color:0x8fd6ff } },
+  { name:'용암 지대', minLevel:20, ground:0x3a1c14, fog:0x2a0e0a, fogNear:18, fogFar:60,
+    boss:{ name:'화염 군주 이그니스', icon:'🔥', hpMult:16, atkMult:2.7, scale:2.6, color:0xff5a2a } },
+  { name:'저주받은 늪지', minLevel:30, ground:0x2a3a1c, fog:0x141f14, fogNear:16, fogFar:55,
+    boss:{ name:'역병의 군주 페스텐', icon:'🦠', hpMult:19, atkMult:3.0, scale:2.8, color:0x6aff4a } },
+  { name:'유령선 묘지', minLevel:42, ground:0x1a2230, fog:0x0a0e18, fogNear:14, fogFar:50,
+    boss:{ name:'심연의 선장 크라켄', icon:'🦑', hpMult:23, atkMult:3.3, scale:3.0, color:0x3a1a5a } },
+  { name:'천공의 성', minLevel:56, ground:0x6a5a8a, fog:0x2a2044, fogNear:20, fogFar:65,
+    boss:{ name:'타천사 루시엔', icon:'👼', hpMult:27, atkMult:3.6, scale:3.1, color:0xffe8a0 } },
+  { name:'차원의 균열', minLevel:72, ground:0x120a24, fog:0x05020e, fogNear:12, fogFar:45,
+    boss:{ name:'혼돈의 형상 이터널', icon:'🌀', hpMult:32, atkMult:4.0, scale:3.4, color:0xaa00ff } },
+  { name:'종말의 옥좌', minLevel:90, ground:0x0a0505, fog:0x1a0000, fogNear:10, fogFar:40,
+    boss:{ name:'종말의 신 아포칼립스', icon:'☠️', hpMult:40, atkMult:4.6, scale:3.8, color:0xff0033 } },
+];
+const GATE_LOCAL_Z = 62; // 게이트는 필드 스폰지점 기준 앞쪽에 위치
+
+/* ---------------- 전역 상태 ---------------- */
+let scene, camera, renderer, clock;
+let playerGroup, playerMesh;
+let keys = {};
+let mouseDown = false;
+let gameStarted = false;
+let mouseClientX = window.innerWidth/2, mouseClientY = window.innerHeight/2; // 스킬 조준용 마우스 화면 좌표
+let skillRaycaster, skillGroundPlane;
+
+const player = {
+  classKey:null, data:null,
+  level:1, exp:0, expToNext:60,
+  hp:100, maxHp:100, atk:10, def:0,
+  gold:60,
+  pos:new (window.THREE?THREE.Vector3:Object)(0,0,0),
+  facing:0,
+  speed:6,
+  skillCooldownTimer:0,
+  skillCooldownMax:3,
+  itemCooldownTimer:0,
+  itemCooldownMax:5,
+  awakenGauge:0,
+  awakenActive:false,
+  awakenTimer:0,
+  invulnerable:false,
+  rolling:false,
+  rollDir:new (window.THREE?THREE.Vector3:Object)(0,0,1),
+  rollTimer:0,
+  weaponLevel:0,   // 무기/스탯 아이템 구매 횟수
+  hasEminItem:false, // 이예린 아이템 보유 여부(현지호)
+  armorLevel:0,
+  hasRevive:false,
+  swingTimer:0,
+  buffAtkTimer:0,
+  buffAtkMult:1,
+  // ---- 스탯 시스템 ----
+  statPoints:0,
+  str:0, def_stat:0, agi:0,
+  fieldIndex:0,
+  // ---- 파생 스탯 누적치 (레벨업/상점구매를 분리 관리해서 사망 시 레벨만 정확히 초기화하기 위함) ----
+  levelHpBonus:0, levelAtkBonus:0, shopAtkBonus:0,
+  // ---- 슈퍼 환생 ----
+  superRebirth:false, superRebirthCount:0, hasSuperShopSkill:false,
+  hasWarriorSkill:false,
+  warriorSkillCooldownTimer:0, warriorSkillCooldownMax:6,
+  superShopSkillCooldownTimer:0, superShopSkillCooldownMax:9,
+  // ---- 최종우(달) 상점 스킬 ----
+  hasChoiMoonSkill:false,
+  choiSkillCooldownTimer:0, choiSkillCooldownMax:8,
+  // ---- 상점 공격력 영구 강화 (돈으로 데미지 구매) ----
+  damageLevel:0,
+};
+
+let monsters = [];
+let projectiles = [];
+let floatingSprites = [];
+let decorations = [];
+let gateGroup = null;
+let fieldUnlocked = false;
+let fieldBannerShown = false;
+let fieldBoss = null;
+let bossRespawnTimer = 0;
+
+/* ---------------- 멀티플레이 상태 ---------------- */
+let mpSocket = null;
+let mpOtherPlayers = {}; // socketId -> {mesh, target:Vector3, targetRotY:number}
+let mpSendTimer = 0;
+const MP_SEND_INTERVAL = 0.08; // 초당 약 12회 위치 전송
+let mpMonsterIdCounter = 0;
+let mpMonsterSendTimer = 0;
+const MP_MONSTER_SEND_INTERVAL = 0.15; // 초당 약 6~7회 몬스터 상태 전송
+let mpRemoteMonsters = {}; // ownerId -> { netId -> {mesh, target, targetRotY, hp, maxHp} }
+
+/* ---------------- 카메라 회전 ---------------- */
+let camAngle = 0;      // 마우스 드래그로 조절되는 수평 회전각
+let camDist = 14.8;    // 카메라 거리(줌)
+let camHeight = 11;
+let orbiting = false;
+let lastMouseX = 0;
+const CAM_OFFSET = new (window.THREE?THREE.Vector3:Object)(0, 11, 10);
+
+/* ---------------- 캐릭터 선택 화면 구성 ---------------- */
+function buildSelectScreen(){
+  const grid = document.getElementById('classGrid');
+  Object.values(CLASS_DATA).forEach(c=>{
+    const card = document.createElement('div');
+    card.className='classCard';
+    card.innerHTML = `
+      <div class="icon" style="background:#${c.color.toString(16).padStart(6,'0')}33;border-color:#${c.color.toString(16).padStart(6,'0')}">${c.icon}</div>
+      <h3>${c.name}</h3>
+      <div class="statline">HP ${c.baseHp} · ATK ${c.baseAtk} · SPD ${c.speed}</div>
+      <div class="desc">기본 스킬(Q): <b style="color:#e8c15a">${c.skillName}</b><br>${c.skillDesc}</div>
+      <div class="skillline">상점 아이템: ${c.shopItemIcon} ${c.shopItemName}</div>
+      <div class="awakenline">히든 각성: ${c.awakenName}</div>
+    `;
+    card.onclick = ()=>startGame(c.key);
+    grid.appendChild(card);
+  });
+}
+
+/* ---------------- 초기화 ---------------- */
+function initThree(){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1c1430);
+  scene.fog = new THREE.Fog(0x1c1430, 25, 75);
+
+  camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 300);
+
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  document.getElementById('canvasWrap').appendChild(renderer.domElement);
+
+  const hemi = new THREE.HemisphereLight(0xbfd3ff, 0x2a1f3d, 0.9);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xfff2d8, 0.9);
+  dir.position.set(15,25,10);
+  scene.add(dir);
+
+  // 바닥
+  const groundGeo = new THREE.PlaneGeometry(300,300,1,1);
+  const groundMat = new THREE.MeshStandardMaterial({color:0x35543a, roughness:1});
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI/2;
+  scene.add(ground);
+
+  const grid = new THREE.GridHelper(300,60,0x223322,0x223322);
+  grid.material.opacity=0.25; grid.material.transparent=true;
+  scene.add(grid);
+
+  // 장식(나무/바위) - 고정 시드 난수를 써서 누가 접속하든 나무/바위 위치가 항상 똑같게 만듦
+  // (Math.random()을 그대로 쓰면 사람마다 배치가 달라져서 같은 필드인데 지형이 서로 다르게 보였음)
+  const mapRng = mulberry32(20260101);
+  for(let i=0;i<26;i++){
+    const isTree = mapRng()<0.6;
+    let deco;
+    if(isTree){
+      deco = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.3,1.6,6), new THREE.MeshStandardMaterial({color:0x5a3d24}));
+      trunk.position.y=0.8;
+      const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.3,7,6), new THREE.MeshStandardMaterial({color:0x2f6b3a}));
+      leaves.position.y=2.1;
+      deco.add(trunk,leaves);
+    } else {
+      deco = new THREE.Mesh(new THREE.SphereGeometry(0.7+mapRng()*0.6,6,5), new THREE.MeshStandardMaterial({color:0x555560}));
+      deco.position.y=0.4;
+    }
+    const ang = mapRng()*Math.PI*2;
+    const rad = 14 + mapRng()*55;
+    deco.position.x = Math.cos(ang)*rad;
+    deco.position.z = Math.sin(ang)*rad;
+    scene.add(deco);
+    decorations.push(deco);
+  }
+
+  clock = new THREE.Clock();
+  window.addEventListener('resize', onResize);
+}
+
+// 항상 같은 시드값을 넣으면 항상 같은 순서의 난수를 뱉는 간단한 시드 난수 생성기.
+// 이걸로 나무/바위 배치를 만들면 접속한 사람마다 지형이 다르게 보이는 문제가 사라짐.
+function mulberry32(seed){
+  let a = seed>>>0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function onResize(){
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+/* ---------------- 플레이어 메쉬 생성 ---------------- */
+function createPlayerMesh(classKey, colorOverride){
+  const g = new THREE.Group();
+  const c = CLASS_DATA[classKey];
+  const bodyColor = colorOverride!=null ? colorOverride : c.color;
+
+  if(classKey==='hyunjiho'){
+    // 돼지 몸
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.85,14,12), new THREE.MeshStandardMaterial({color:bodyColor}));
+    body.scale.set(1,0.9,1.15);
+    body.position.y=0.95;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.55,14,12), new THREE.MeshStandardMaterial({color:bodyColor}));
+    head.position.set(0,1.55,0.75);
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.24,0.22,10), new THREE.MeshStandardMaterial({color:0xff7fae}));
+    snout.rotation.x = Math.PI/2;
+    snout.position.set(0,1.48,1.24);
+    const earGeo = new THREE.ConeGeometry(0.2,0.32,6);
+    const earMat = new THREE.MeshStandardMaterial({color:bodyColor});
+    const earL = new THREE.Mesh(earGeo, earMat); earL.position.set(-0.32,1.95,0.7); earL.rotation.z=0.4;
+    const earR = new THREE.Mesh(earGeo, earMat); earR.position.set(0.32,1.95,0.7); earR.rotation.z=-0.4;
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.16,0.05,6,10), new THREE.MeshStandardMaterial({color:bodyColor}));
+    tail.position.set(0,1.1,-0.85);
+    const legMat = new THREE.MeshStandardMaterial({color:0xdd7ea6});
+    const legs=[];
+    [[-0.4,-0.4],[0.4,-0.4],[-0.4,0.4],[0.4,0.4]].forEach(p=>{
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,0.5,8), legMat);
+      leg.position.set(p[0],0.35,p[1]);
+      g.add(leg); legs.push(leg);
+    });
+    g.add(body,head,snout,earL,earR,tail);
+    g.userData.head=head;
+  } else if(classKey==='warrior'){
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9,1.1,0.55), new THREE.MeshStandardMaterial({color:bodyColor,metalness:0.3,roughness:0.5}));
+    body.position.y=1.15;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.4,12,10), new THREE.MeshStandardMaterial({color:0xe8b98c}));
+    head.position.y=2.0;
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.44,12,10,0,Math.PI*2,0,Math.PI*0.55), new THREE.MeshStandardMaterial({color:0x8a8f9c,metalness:0.6}));
+    helm.position.y=2.15;
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.9,0.32), new THREE.MeshStandardMaterial({color:0x3a3a45}));
+    legL.position.set(-0.25,0.45,0);
+    const legR = legL.clone(); legR.position.x=0.25;
+    // 검
+    const sword = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1,1.1,0.05), new THREE.MeshStandardMaterial({color:0xdedede,metalness:0.8,roughness:0.2}));
+    blade.position.y=0.65;
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.2,0.08), new THREE.MeshStandardMaterial({color:0x6a4a2a}));
+    sword.add(blade,hilt);
+    sword.position.set(0.65,1.15,0);
+    sword.rotation.z = -0.3;
+    sword.visible=false;
+    g.add(body,head,helm,legL,legR,sword);
+    g.userData.weapon = sword;
+    g.userData.head = head;
+  } else if(classKey==='mage'){
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.55,1.5,10), new THREE.MeshStandardMaterial({color:bodyColor}));
+    robe.position.y=0.9;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36,12,10), new THREE.MeshStandardMaterial({color:0xe8b98c}));
+    head.position.y=1.85;
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.36,0.6,10), new THREE.MeshStandardMaterial({color:0x4b2f7a}));
+    hat.position.y=2.28;
+    const staff = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.4,8), new THREE.MeshStandardMaterial({color:0x5a3d24}));
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18,10,8), new THREE.MeshStandardMaterial({color:0x66d9ff,emissive:0x2299cc,emissiveIntensity:0.7}));
+    orb.position.y=0.75;
+    staff.add(pole,orb);
+    staff.position.set(0.6,1.2,0);
+    staff.visible=false;
+    g.add(robe,head,hat,staff);
+    g.userData.weapon = staff;
+    g.userData.head = head;
+  } else if(classKey==='choi'){
+    // 최종우 - 달의 마법사. 은빛 로브 + 머리 위 떠 있는 발광 달
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.58,1.55,12), new THREE.MeshStandardMaterial({color:bodyColor, metalness:0.25, roughness:0.5, emissive:0x1a2438, emissiveIntensity:0.4}));
+    robe.position.y=0.9;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36,14,12), new THREE.MeshStandardMaterial({color:0xeae4ff}));
+    head.position.y=1.85;
+    // 눈(초승달 모양)
+    const eyeMat = new THREE.MeshBasicMaterial({color:0x6a8cff});
+    const eyeGeo = new THREE.CircleGeometry(0.06,12);
+    const eL = new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.13,1.88,0.31);
+    const eR = new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.13,1.88,0.31);
+    // 머리 위 떠 있는 달 (큰 무기 오브 역할)
+    const moonOrb = new THREE.Group();
+    const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(0.26,16,14), new THREE.MeshStandardMaterial({color:0xf2f6ff, emissive:0x8fb6ff, emissiveIntensity:1.4, roughness:0.6}));
+    const moonGlow = new THREE.Mesh(new THREE.SphereGeometry(0.4,16,14), new THREE.MeshBasicMaterial({color:0xc4d8ff, transparent:true, opacity:0.3}));
+    moonOrb.add(moonMesh, moonGlow);
+    moonOrb.position.set(0,2.6,0);
+    // 로브 앞 장식 고리
+    const ringDeco = new THREE.Mesh(new THREE.TorusGeometry(0.18,0.03,8,20), new THREE.MeshStandardMaterial({color:0xc4a3ff, emissive:0x6a4acc, emissiveIntensity:0.8, metalness:0.7}));
+    ringDeco.rotation.x = Math.PI/2; ringDeco.position.set(0,1.25,0.5);
+    g.add(robe,head,eL,eR,moonOrb,ringDeco);
+    g.userData.weapon = moonOrb;
+    g.userData.head = head;
+    g.userData.moonOrb = moonOrb;
+  } else { // fairy
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CylinderGeometry(0.32,0.4,1.0,10) : new THREE.CylinderGeometry(0.32,0.4,1.0,10), new THREE.MeshStandardMaterial({color:bodyColor}));
+    body.position.y=1.0;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,12,10), new THREE.MeshStandardMaterial({color:0xffe0c2}));
+    head.position.y=1.75;
+    const wingMat = new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.55,side:THREE.DoubleSide});
+    const wingGeo = new THREE.CircleGeometry(0.5,4,0,Math.PI);
+    const wingL = new THREE.Mesh(wingGeo, wingMat); wingL.position.set(-0.32,1.35,-0.15); wingL.rotation.y=0.6;
+    const wingR = new THREE.Mesh(wingGeo, wingMat); wingR.position.set(0.32,1.35,-0.15); wingR.rotation.y=-0.6+Math.PI;
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8), new THREE.MeshStandardMaterial({color:0xffe37d,emissive:0xffcf5a,emissiveIntensity:0.8}));
+    orb.position.set(0.5,1.2,0);
+    orb.visible=false;
+    g.add(body,head,wingL,wingR,orb);
+    g.userData.weapon = orb;
+    g.userData.wings=[wingL,wingR];
+    g.userData.head = head;
+  }
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=false; });
+  return g;
+}
+
+/* ---------------- 파생 스탯 재계산 ----------------
+   레벨업 성장치 / 상점 구매 성장치 / 스탯 포인트 투자치를 각각 누적값으로 따로 관리하고
+   여기서 최종 수치를 계산한다. 사망 시 레벨 관련 누적치만 초기화하면 되도록 하기 위함. */
+function recalcDerivedStats(){
+  const prevMaxHp = player.maxHp || player.data.baseHp;
+  const hpRatio = player.hp!=null && prevMaxHp>0 ? player.hp/prevMaxHp : 1;
+  player.maxHp = player.data.baseHp + player.levelHpBonus + player.def_stat*6;
+  player.atk = player.data.baseAtk + player.levelAtkBonus + player.shopAtkBonus + player.str*2 + (player.damageLevel||0)*4;
+  player.def = player.def_stat*3 + (player.armorLevel||0)*4;
+  player.speed = player.data.speed + player.agi*0.15 + (player.agiItemLevel||0)*0.25;
+  player.hp = Math.max(1, Math.min(player.maxHp, Math.round(player.maxHp*hpRatio)));
+}
+
+/* ---------------- 게임 시작 ---------------- */
+function startGame(classKey, savedState){
+  const nickInput = document.getElementById('nicknameInput');
+  const typedName = nickInput ? nickInput.value.trim().slice(0,10) : '';
+  player.name = typedName || (savedState && savedState.name) || (CLASS_DATA[classKey] ? CLASS_DATA[classKey].name : '이름없는 용사');
+  player.classKey = classKey;
+  player.data = CLASS_DATA[classKey];
+  player.level=1; player.exp=0; player.expToNext=60;
+  player.levelHpBonus=0; player.levelAtkBonus=0; player.shopAtkBonus=0;
+  player.maxHp = player.data.baseHp; player.hp=player.maxHp;
+  player.atk = player.data.baseAtk;
+  player.speed = player.data.speed;
+  player.gold=60;
+  player.skillCooldownMax = player.data.skillCooldown;
+  player.skillCooldownTimer=0;
+  player.itemCooldownMax=5;
+  player.itemCooldownTimer=0;
+  player.awakenGauge=0; player.awakenActive=false; player.awakenTimer=0;
+  player.weaponLevel=0; player.hasEminItem=false;
+  player.buffAtkMult=1; player.buffAtkTimer=0;
+  // 스탯/방어구/필드 초기화
+  player.def=0; player.statPoints=0; player.str=0; player.def_stat=0; player.agi=0;
+  player.armorLevel=0; player.agiItemLevel=0; player.hasRevive=false; player.fieldIndex=0;
+  player.superRebirth=false; player.superRebirthCount=0; player.hasSuperShopSkill=false;
+  player.hasWarriorSkill=false; player.warriorSkillCooldownTimer=0; player.superShopSkillCooldownTimer=0;
+  player.hasChoiMoonSkill=false; player.choiSkillCooldownTimer=0;
+  player.damageLevel=0;
+  camAngle=0; camDist=14.8;
+
+  // 저장된 데이터가 있으면 이어서 적용 (이어하기)
+  if(savedState){
+    Object.assign(player, savedState);
+    if(player.superRebirth && SUPER_DATA[classKey]){
+      player.data = Object.assign({}, CLASS_DATA[classKey], SUPER_DATA[classKey]);
+    }
+    player.awakenActive=false; player.awakenTimer=0;
+    player.rolling=false; player.invulnerable=false;
+  }
+  if(typedName) player.name = typedName; // 이어하기라도 새로 입력한 닉네임이 있으면 그걸 우선한다
+  recalcDerivedStats();
+  if(!savedState) player.hp = player.maxHp;
+
+  document.getElementById('selectScreen').style.display='none';
+  document.getElementById('hud').style.display='block';
+  document.getElementById('classNameText').textContent = player.data.name;
+  document.getElementById('skillNameText').textContent = player.data.skillName;
+  document.getElementById('awakenLabel').textContent = player.data.awakenName+' 게이지';
+  document.getElementById('slotItem').style.display= (player.hasEminItem||player.hasWarriorSkill||player.hasSuperShopSkill||player.hasChoiMoonSkill) ? 'flex':'none';
+  if(player.hasEminItem) document.getElementById('itemNameText').textContent='이예린';
+  if(player.hasWarriorSkill) document.getElementById('itemNameText').textContent='회전베기';
+  if(player.hasChoiMoonSkill) document.getElementById('itemNameText').textContent='달 추락';
+  if(player.hasSuperShopSkill) document.getElementById('itemNameText').textContent = player.data.shopItemName;
+  document.getElementById('bossBar').style.display='none';
+  document.getElementById('guideArrow').classList.remove('show');
+
+  if(!scene){ initThree(); }
+
+  const field0 = FIELD_DATA[player.fieldIndex] || FIELD_DATA[0];
+  scene.background = new THREE.Color(field0.fog);
+  scene.fog = new THREE.Fog(field0.fog, field0.fogNear, field0.fogFar);
+  scene.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.type==='PlaneGeometry' && o.parent===scene){ o.material.color.set(field0.ground); } });
+  document.getElementById('fieldNameText').textContent = field0.name;
+
+  if(playerGroup){ scene.remove(playerGroup); }
+  playerGroup = createPlayerMesh(classKey, player.superRebirth ? player.data.color : null);
+  playerGroup.position.set(0,0,0);
+  if(player.superRebirth){
+    const auraGeo = new THREE.RingGeometry(0.9,1.15,32);
+    const auraMat = new THREE.MeshBasicMaterial({color:player.data.accent, transparent:true, opacity:0.6, side:THREE.DoubleSide});
+    const aura = new THREE.Mesh(auraGeo, auraMat);
+    aura.rotation.x=-Math.PI/2; aura.position.y=0.08;
+    playerGroup.add(aura);
+    playerGroup.userData.rebirthAura = aura;
+  }
+  scene.add(playerGroup);
+  attachLocalOverheadUI();
+
+  connectMultiplayer(classKey);
+
+  monsters.forEach(m=>scene.remove(m.mesh));
+  monsters=[];
+  projectiles.forEach(p=>scene.remove(p.mesh));
+  projectiles=[];
+  floatingSprites.forEach(s=>scene.remove(s.sprite));
+  floatingSprites=[];
+  fieldBoss=null; fieldUnlocked=false; fieldBannerShown=false; bossRespawnTimer=25;
+  shakeTime=0; shakeMag=0;
+
+  buildGate();
+  setGateLocked(true);
+  checkFieldUnlock();
+
+  gameStarted=true;
+  spawnLoop();
+  updateHUD();
+  animate();
+}
+
+/* ---------------- 입력 ---------------- */
+window.addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if(!gameStarted) return;
+  if(e.code==='Space'){ e.preventDefault(); doBasicAttack(); }
+  if(e.code==='KeyQ'){ doSkill(); }
+  if(e.code==='KeyR'){ doAwaken(); }
+  if(e.code==='KeyE'){ doItemUse(); }
+  if(e.code==='KeyB'){ toggleShop(); }
+  if(e.code==='KeyC'){ toggleStats(); }
+  if(e.code==='Escape'){ closeShop(); closeStats(); }
+});
+window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+let pointerLocked = false;
+const canvasWrapEl = document.getElementById('canvasWrap');
+function requestPointerLockSafe(){
+  if(!gameStarted) return;
+  if(document.getElementById('shop').style.display==='flex' || document.getElementById('statsPanel').style.display==='flex') return;
+  const el = canvasWrapEl;
+  const req = el.requestPointerLock || el.mozRequestPointerLock || el.webkitRequestPointerLock;
+  if(req) req.call(el);
+}
+canvasWrapEl.style.cursor='crosshair';
+canvasWrapEl.addEventListener('click', ()=>{ requestPointerLockSafe(); });
+document.addEventListener('pointerlockchange', ()=>{
+  pointerLocked = (document.pointerLockElement===canvasWrapEl);
+});
+document.addEventListener('pointerlockerror', ()=>{ pointerLocked=false; });
+window.addEventListener('keydown', e=>{
+  if(e.code==='Escape' && document.pointerLockElement){ document.exitPointerLock(); }
+});
+window.addEventListener('mousedown', e=>{
+  if(e.button===0){
+    mouseDown=true;
+    if(gameStarted && document.getElementById('shop').style.display!=='flex' && document.getElementById('statsPanel').style.display!=='flex') doBasicAttack();
+  } else if(e.button===2){
+    orbiting=true; lastMouseX=e.clientX;
+  }
+});
+window.addEventListener('mouseup', e=>{ if(e.button===0) mouseDown=false; if(e.button===2) orbiting=false; });
+window.addEventListener('mousemove', e=>{
+  mouseClientX = e.clientX; mouseClientY = e.clientY; // 스킬을 마우스 위치로 조준하기 위해 화면 좌표 저장
+  if(pointerLocked){
+    // 마우스가 화면에 고정된 상태 - 이동량(movementX)만으로 카메라를 계속 회전시킨다
+    camAngle -= e.movementX*0.0035;
+  } else if(orbiting){
+    const dx = e.clientX-lastMouseX;
+    lastMouseX = e.clientX;
+    camAngle -= dx*0.006;
+  }
+});
+window.addEventListener('wheel', e=>{
+  camDist = Math.max(7, Math.min(24, camDist + e.deltaY*0.01));
+}, {passive:true});
+window.addEventListener('contextmenu', e=>{ if(gameStarted) e.preventDefault(); });
+
+/* ---------------- 텍스트 스프라이트 ---------------- */
+function makeTextSprite(text, {color='#ffffff', size=48, weight='bold', outline='#000000', bg=null}={}){
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.font = `${weight} ${size}px "Malgun Gothic", sans-serif`;
+  const padding=20;
+  const w = Math.ceil(ctx.measureText(text).width)+padding*2;
+  const h = size+padding*2;
+  canvas.width=w; canvas.height=h;
+  ctx.font = `${weight} ${size}px "Malgun Gothic", sans-serif`;
+  ctx.textBaseline='middle'; ctx.textAlign='center';
+  if(bg){ ctx.fillStyle=bg; ctx.fillRect(0,0,w,h); }
+  // 가독성 강화: 넓은 외곽선 + 은은한 글로우를 겹쳐 그려서 배경이 복잡해도 잘 보이게 함
+  ctx.shadowColor = outline;
+  ctx.shadowBlur = size*0.22;
+  ctx.lineWidth = size*0.19;
+  ctx.strokeStyle = outline;
+  ctx.lineJoin = 'round';
+  ctx.strokeText(text, w/2, h/2);
+  ctx.strokeText(text, w/2, h/2);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle=color;
+  ctx.fillText(text, w/2, h/2);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false});
+  const sprite = new THREE.Sprite(mat);
+  const scale = 0.012;
+  sprite.scale.set(w*scale, h*scale, 1);
+  sprite.renderOrder=999;
+  return sprite;
+}
+
+/* 캐릭터 머리 위에 붙는 "이름표 + 체력바" UI. 로컬 플레이어와 다른 플레이어(원격) 모두 공용으로 씀.
+   체력바는 왼쪽을 기준점으로 스케일만 줄여서 hp 비율을 표시(텍스트라 매 프레임 캔버스를 다시 그릴 필요 없음). */
+function createOverheadUI(labelText){
+  const group = new THREE.Group();
+  group.position.set(0, 2.75, 0);
+
+  if(labelText){
+    const nameTag = makeTextSprite(labelText, {size:34, color:'#8fd6ff'});
+    nameTag.position.set(0, 0.34, 0);
+    group.add(nameTag);
+  }
+
+  const bg = new THREE.Sprite(new THREE.SpriteMaterial({color:0x000000, opacity:0.55, transparent:true, depthTest:false}));
+  bg.scale.set(1.06, 0.16, 1);
+  bg.renderOrder = 998;
+
+  const fill = new THREE.Sprite(new THREE.SpriteMaterial({color:0x4CD964, depthTest:false}));
+  fill.center.set(0, 0.5); // 왼쪽을 스케일 기준점으로 삼아서, hp가 줄면 오른쪽 끝만 줄어들게 함
+  fill.scale.set(1.0, 0.1, 1);
+  fill.position.set(-0.5, 0, 0.001);
+  fill.renderOrder = 999;
+
+  group.add(bg, fill);
+  group.userData.hpFill = fill;
+  return group;
+}
+
+function updateOverheadHp(overheadUI, hp, maxHp){
+  if(!overheadUI || !overheadUI.userData.hpFill) return;
+  const ratio = maxHp>0 ? Math.max(0, Math.min(1, hp/maxHp)) : 0;
+  const fill = overheadUI.userData.hpFill;
+  fill.scale.x = ratio;
+  fill.material.color.set(ratio>0.5 ? 0x4CD964 : ratio>0.25 ? 0xffcc4d : 0xff4d4d);
+}
+
+// 로컬 플레이어의 캐릭터(playerGroup)에 이름표+체력바를 새로 붙인다.
+// playerGroup을 새로 만드는 곳(게임 시작, 초월 환생 외형 재생성)에서 매번 호출해줘야 함.
+function attachLocalOverheadUI(){
+  if(!playerGroup) return;
+  playerGroup.userData.overheadUI = createOverheadUI(player.name);
+  playerGroup.add(playerGroup.userData.overheadUI);
+  updateOverheadHp(playerGroup.userData.overheadUI, player.hp, player.maxHp);
+}
+
+function spawnFloatingText(pos, text, opts={}, life=1.0, riseSpeed=1.6){
+  const sprite = makeTextSprite(text, opts);
+  sprite.position.copy(pos);
+  // 같은 위치에서 여러 텍스트가 동시에 뜨면 겹쳐서 읽기 힘들어지므로 약간씩 흩어서 배치
+  if(!opts.noJitter){
+    sprite.position.x += (Math.random()-0.5)*1.5;
+    sprite.position.z += (Math.random()-0.5)*1.5;
+  }
+  sprite.position.y += (opts.yOffset!=null ? opts.yOffset : 1.6);
+  scene.add(sprite);
+  floatingSprites.push({sprite, life, maxLife:life, riseSpeed, mode:'rise'});
+  return sprite;
+}
+
+/* 예린아 좋아해 / 예린아 사랑해 - 날아가는 텍스트 */
+function spawnFlyingLoveText(fromPos, toPos, text, opts, onArrive){
+  const sprite = makeTextSprite(text, opts);
+  sprite.position.copy(fromPos); sprite.position.y+=1.7;
+  scene.add(sprite);
+  floatingSprites.push({sprite, life:1.0, maxLife:1.0, mode:'fly', from:fromPos.clone(), to:toPos.clone(), t:0, onArrive});
+}
+
+/* ---------------- 몬스터 ---------------- */
+/* 몬스터 개성(종족) 시스템 - 같은 티어라도 색상/스탯/행동 패턴이 다른 다양한 종이 등장한다 */
+const MONSTER_SPECIES = [
+  { name:'평범한',   hueShift:0.00, hpMult:1.00, atkMult:1.00, speedMult:1.00, weight:5 },
+  { name:'사나운',   hueShift:0.02, hpMult:0.85, atkMult:1.35, speedMult:1.25, weight:3 },
+  { name:'단단한',   hueShift:0.55, hpMult:1.55, atkMult:0.8,  speedMult:0.72, weight:3 },
+  { name:'재빠른',   hueShift:0.15, hpMult:0.72, atkMult:0.95, speedMult:1.55, weight:3 },
+  { name:'독성의',   hueShift:0.30, hpMult:0.95, atkMult:1.1,  speedMult:0.95, weight:2, ranged:true },
+  { name:'냉기의',   hueShift:0.58, hpMult:1.1,  atkMult:1.05, speedMult:0.85, weight:2, ranged:true },
+  { name:'황금',     hueShift:0.13, hpMult:0.6,  atkMult:0.7,  speedMult:1.7,  weight:1, goldMult:6, expMult:3, elite:true },
+];
+function pickMonsterSpecies(){
+  const total = MONSTER_SPECIES.reduce((s,sp)=>s+sp.weight,0);
+  let r = Math.random()*total;
+  for(const sp of MONSTER_SPECIES){ r-=sp.weight; if(r<=0) return sp; }
+  return MONSTER_SPECIES[0];
+}
+
+function monsterStatsForLevel(lv, fieldIdx=0){
+  // 스테이지(필드)를 넘어갈 때마다 몬스터 처치 골드 보상이 큰 폭으로 증가한다
+  const goldFieldMult = 1 + fieldIdx*1.15;
+  return {
+    hp: Math.round(26 + lv*13 + Math.pow(lv,1.3)*2),
+    atk: Math.round(4 + lv*2.1),
+    speed: Math.min(3.6, 1.9 + lv*0.05),
+    goldMin: Math.round((5+lv)*goldFieldMult), goldMax: Math.round((12+lv*2)*goldFieldMult),
+    exp: 12 + lv*6,
+  };
+}
+
+/* 몬스터 외형 - 레벨(강함)에 따라 4단계로 진화
+   1단계(Lv1-5): 작고 둥근 슬라임형
+   2단계(Lv6-11): 뿔 달린 고블린형
+   3단계(Lv12-19): 가시 갑주를 두른 대형 몬스터, 붉게 발광
+   4단계(Lv20+): 날개 달린 거대한 마수, 강한 오라 발광 */
+function monsterTierForLevel(lv){
+  if(lv>=20) return 4;
+  if(lv>=12) return 3;
+  if(lv>=6) return 2;
+  return 1;
+}
+
+/* 필드(스테이지)마다 몬스터의 색조를 완전히 다르게 물들여 겹치는 생김새가 없도록 함 */
+const FIELD_TINT = [0x4a8a3a, 0x8a8378, 0x8fd6ff, 0xff5a2a, 0x5a8a3a, 0x3a4a6a, 0xffe0a0, 0x8a2aff, 0x8a1520];
+function createMonsterMesh(level, opts={}){
+  const tier = monsterTierForLevel(level);
+  const g = new THREE.Group();
+  const glow = tier>=3;
+  const species = opts.species || MONSTER_SPECIES[0];
+  const fieldIdx = (opts.fieldIndex!=null) ? opts.fieldIndex : (typeof player!=='undefined' ? (player.fieldIndex||0) : 0);
+  const baseColor = new THREE.Color().setHSL((0.02+species.hueShift)%1, 0.5+tier*0.06, Math.max(0.28, 0.46-tier*0.05));
+  baseColor.lerp(new THREE.Color(FIELD_TINT[fieldIdx]||FIELD_TINT[0]), 0.4);
+  const emissiveColor = tier>=4 ? 0xff2a00 : (tier>=3 ? 0xaa1500 : 0x000000);
+  const scale = opts.scale || (1 + (tier-1)*0.22) * (species.elite?1.35:1);
+
+  buildMonsterBodyForField(g, fieldIdx, tier, baseColor, emissiveColor);
+
+  if(tier>=3){
+    const auraGeo = new THREE.RingGeometry(0.55,0.72,24);
+    const auraColor = FIELD_AURA_COLOR[fieldIdx]!=null ? FIELD_AURA_COLOR[fieldIdx] : (tier>=4?0xff3300:0xff5a1a);
+    const auraMat = new THREE.MeshBasicMaterial({color: auraColor, transparent:true, opacity:0.45, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false});
+    const groundAura = new THREE.Mesh(auraGeo, auraMat);
+    groundAura.rotation.x=-Math.PI/2; groundAura.position.y=0.05;
+    g.add(groundAura);
+    g.userData.groundAura = groundAura;
+  }
+  if(species.elite){
+    const eliteAuraGeo = new THREE.RingGeometry(0.5,0.66,24);
+    const eliteAuraMat = new THREE.MeshBasicMaterial({color:0xffe37d, transparent:true, opacity:0.6, side:THREE.DoubleSide});
+    const eliteAura = new THREE.Mesh(eliteAuraGeo, eliteAuraMat);
+    eliteAura.rotation.x=-Math.PI/2; eliteAura.position.y=0.03;
+    g.add(eliteAura);
+    g.userData.groundAura = eliteAura;
+    if(g.userData.body && g.userData.body.material){
+      g.userData.body.material.emissive = new THREE.Color(0xffcc33);
+      g.userData.body.material.emissiveIntensity = 0.6;
+    }
+  }
+  decorateMonsterForField(g, tier, fieldIdx);
+  g.userData.bobPhase = Math.random()*Math.PI*2;
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/* 필드(스테이지)별 전용 오라 색상 - 0:숲 1:폐허 2:서리협곡 3:용암 4:늪지 5:유령선 6:천공의성 7:차원균열 8:종말 */
+const FIELD_AURA_COLOR = [0x5aff6a, 0xcfc7b8, 0x8fe0ff, 0xff5a1a, 0x8aff4a, 0x5a8aff, 0xffe08a, 0xb84dff, 0xff2244];
+
+/* 몬스터 몸체 자체를 필드(스테이지)마다 완전히 다른 종으로 만드는 디스패치 함수
+   - 슬라임/고블린 같은 실루엣이 아니라 필드 테마에 맞는 전혀 다른 몸체 구조를 생성한다
+   0:숲(유기체 진화형) 1:폐허(돌골렘) 2:서리협곡(얼음결정체) 3:용암(용암괴물) 4:늪지(촉수괴물)
+   5:유령선(유령) 6:천공의성(천사형) 7:차원균열(뒤틀린 보이드) 8:종말(악마해골) */
+function buildMonsterBodyForField(g, fieldIdx, tier, baseColor, emissiveColor){
+  switch(fieldIdx){
+    case 0: buildBodyForest(g, tier, baseColor, emissiveColor); break;
+    case 1: buildBodyRuins(g, tier, baseColor); break;
+    case 2: buildBodyFrost(g, tier, baseColor); break;
+    case 3: buildBodyLava(g, tier, baseColor); break;
+    case 4: buildBodySwamp(g, tier, baseColor); break;
+    case 5: buildBodyGhost(g, tier, baseColor); break;
+    case 6: buildBodySky(g, tier, baseColor); break;
+    case 7: buildBodyRift(g, tier, baseColor); break;
+    default: buildBodyApocalypse(g, tier, baseColor); break;
+  }
+}
+
+/* 0: 국경의 숲 - 유기체 진화형(슬라임 -> 고블린 -> 가시갑주 -> 날개 마수) */
+function buildBodyForest(g, tier, baseColor, emissiveColor){
+  if(tier===1){
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.6,16,12), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.35, transparent:true, opacity:0.88, emissive:baseColor.clone().multiplyScalar(0.3), emissiveIntensity:0.4}));
+    body.position.y=0.55; body.scale.y=0.8;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.22,8,8), new THREE.MeshBasicMaterial({color:baseColor.clone().offsetHSL(0,0,0.3), transparent:true, opacity:0.7}));
+    core.position.y=0.5;
+    const eyeGeo = new THREE.SphereGeometry(0.1,8,8);
+    const eyeMat = new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xffffff, emissiveIntensity:0.4});
+    const eL = new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.2,0.68,0.46);
+    const eR = new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.2,0.68,0.46);
+    const pupilGeo = new THREE.SphereGeometry(0.045,6,6);
+    const pupilMat = new THREE.MeshBasicMaterial({color:0x1a1010});
+    const pL = new THREE.Mesh(pupilGeo,pupilMat); pL.position.set(-0.2,0.68,0.53);
+    const pR = new THREE.Mesh(pupilGeo,pupilMat); pR.position.set(0.2,0.68,0.53);
+    g.add(body,core,eL,eR,pL,pR);
+    g.userData.body=body;
+  } else if(tier===2){
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.68,0.85,0.5), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.55, metalness:0.15}));
+    body.position.y=0.9;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.44,0.4,0.42), new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(1.15), roughness:0.5}));
+    head.position.y=1.5;
+    const hornGeo = new THREE.ConeGeometry(0.08,0.25,6);
+    const hornMat = new THREE.MeshStandardMaterial({color:0xe8e0c8, metalness:0.3});
+    const h1=new THREE.Mesh(hornGeo,hornMat); h1.position.set(-0.15,1.8,0);
+    const h2=new THREE.Mesh(hornGeo,hornMat); h2.position.set(0.15,1.8,0);
+    const shoulderMat = new THREE.MeshStandardMaterial({color:0x3a3a42, metalness:0.5, roughness:0.4});
+    const sL = new THREE.Mesh(new THREE.ConeGeometry(0.2,0.22,6), shoulderMat); sL.position.set(-0.42,1.2,0); sL.rotation.z=0.5;
+    const sR = new THREE.Mesh(new THREE.ConeGeometry(0.2,0.22,6), shoulderMat); sR.position.set(0.42,1.2,0); sR.rotation.z=-0.5;
+    const eyeGeo = new THREE.SphereGeometry(0.055,6,6);
+    const eyeMat = new THREE.MeshStandardMaterial({color:0xff3300, emissive:0xff3300, emissiveIntensity:1.4});
+    const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.12,1.52,0.22);
+    const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.12,1.52,0.22);
+    g.add(body,head,h1,h2,sL,sR,eL,eR);
+    g.userData.body=body;
+  } else if(tier===3){
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.95,1.25,0.72), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.5, emissive:emissiveColor, emissiveIntensity:0.35}));
+    body.position.y=1.15;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.56,0.5,0.5), new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(1.2), emissive:0xff3300, emissiveIntensity:0.6}));
+    head.position.y=2.0;
+    const spikeGeo = new THREE.ConeGeometry(0.1,0.4,6);
+    const spikeMat = new THREE.MeshStandardMaterial({color:0xe8e8e8});
+    [[-0.3,2.5,0],[0,2.6,0],[0.3,2.5,0],[-0.4,1.4,0.3],[0.4,1.4,0.3]].forEach(p=>{
+      const sp = new THREE.Mesh(spikeGeo,spikeMat); sp.position.set(p[0],p[1],p[2]); g.add(sp);
+    });
+    const eyeGeo = new THREE.SphereGeometry(0.08,6,6);
+    const eyeMat = new THREE.MeshStandardMaterial({color:0xff2200, emissive:0xff2200, emissiveIntensity:1.5});
+    const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.16,2.05,0.26);
+    const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.16,2.05,0.26);
+    g.add(body,head,eL,eR);
+    g.userData.body=body;
+  } else {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.2,1.55,0.9), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.4, emissive:emissiveColor, emissiveIntensity:0.55}));
+    body.position.y=1.4;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.6,0.62), new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(1.25), emissive:0xff4400, emissiveIntensity:0.8}));
+    head.position.y=2.5;
+    const wingMat = new THREE.MeshStandardMaterial({color:0x1a0d08, emissive:0xff2200, emissiveIntensity:0.3, side:THREE.DoubleSide, transparent:true, opacity:0.85});
+    const wingGeo = new THREE.ConeGeometry(0.9,1.7,4,1,true);
+    const wL = new THREE.Mesh(wingGeo, wingMat); wL.rotation.z=Math.PI/2.1; wL.position.set(-0.9,1.9,-0.15);
+    const wR = new THREE.Mesh(wingGeo, wingMat); wR.rotation.z=-Math.PI/2.1; wR.position.set(0.9,1.9,-0.15);
+    const hornGeo = new THREE.ConeGeometry(0.12,0.5,6);
+    const hornMat = new THREE.MeshStandardMaterial({color:0x2a2a2a});
+    const h1=new THREE.Mesh(hornGeo,hornMat); h1.position.set(-0.24,2.95,0); h1.rotation.z=0.25;
+    const h2=new THREE.Mesh(hornGeo,hornMat); h2.position.set(0.24,2.95,0); h2.rotation.z=-0.25;
+    const eyeGeo = new THREE.SphereGeometry(0.1,6,6);
+    const eyeMat = new THREE.MeshStandardMaterial({color:0xffcc00, emissive:0xffaa00, emissiveIntensity:2});
+    const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.2,2.55,0.32);
+    const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.2,2.55,0.32);
+    g.add(body,head,wL,wR,h1,h2,eL,eR);
+    g.userData.body=body; g.userData.wings=[wL,wR];
+  }
+}
+
+/* 1: 잊혀진 폐허 - 부유하는 돌덩이로 이루어진 골렘 (룬 빛나는 눈) */
+function buildBodyRuins(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9,1.1,0.7), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.95, metalness:0.05}));
+  body.position.y=1.0;
+  const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36,0), new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(1.15), roughness:0.9}));
+  head.position.y=1.85;
+  g.add(body, head);
+  const chunkMat = new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(0.85), roughness:1});
+  for(let i=0;i<2+tier;i++){
+    const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14+Math.random()*0.1,0), chunkMat);
+    c.position.set((Math.random()-0.5)*1.1, 0.3+Math.random()*1.5, (Math.random()-0.5)*0.8);
+    g.add(c);
+  }
+  const eyeGeo = new THREE.SphereGeometry(0.07,6,6);
+  const eyeMat = new THREE.MeshStandardMaterial({color:0x6ad8ff, emissive:0x6ad8ff, emissiveIntensity:1.8});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.14,1.9,0.32);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.14,1.9,0.32);
+  g.add(eL,eR);
+  g.userData.body=body;
+}
+
+/* 2: 서리 협곡 - 뾰족한 얼음 파편이 사방으로 뻗은 결정체 */
+function buildBodyFrost(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.58,0), new THREE.MeshStandardMaterial({color:baseColor, transparent:true, opacity:0.85, roughness:0.05, metalness:0.4, emissive:0x5ac8ff, emissiveIntensity:0.55}));
+  body.position.y=1.05;
+  g.add(body);
+  const limbMat = new THREE.MeshStandardMaterial({color:baseColor.clone().offsetHSL(0,0,0.18), transparent:true, opacity:0.9, emissive:0x8fd6ff, emissiveIntensity:0.65});
+  const limbs = 4+tier;
+  for(let i=0;i<limbs;i++){
+    const ang=(i/limbs)*Math.PI*2;
+    const limb = new THREE.Mesh(new THREE.ConeGeometry(0.13,0.55,5), limbMat);
+    limb.position.set(Math.cos(ang)*0.55, 1.0+((i%2)?0.25:-0.1), Math.sin(ang)*0.55);
+    limb.rotation.z = Math.cos(ang)*1.3; limb.rotation.x = Math.sin(ang)*1.3;
+    g.add(limb);
+  }
+  const spike = new THREE.Mesh(new THREE.ConeGeometry(0.2,0.65,6), limbMat);
+  spike.position.y=1.7;
+  g.add(spike);
+  const eyeGeo = new THREE.SphereGeometry(0.06,6,6);
+  const eyeMat = new THREE.MeshBasicMaterial({color:0xffffff});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.13,1.12,0.5);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.13,1.12,0.5);
+  g.add(eL,eR);
+  g.userData.body=body;
+}
+
+/* 3: 용암 지대 - 들끓는 용암 덩어리들이 뭉친 화염괴물 */
+function buildBodyLava(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.66,14,12), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.85, emissive:0xff3300, emissiveIntensity:0.95}));
+  body.position.y=0.85; body.scale.y=0.9;
+  g.add(body);
+  const lumpMat = new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(0.8), roughness:0.9, emissive:0xff5500, emissiveIntensity:0.65});
+  for(let i=0;i<3+tier;i++){
+    const ang=(i/(3+tier))*Math.PI*2;
+    const lump = new THREE.Mesh(new THREE.SphereGeometry(0.16+Math.random()*0.12,8,6), lumpMat);
+    lump.position.set(Math.cos(ang)*0.48, 0.5+Math.random()*0.85, Math.sin(ang)*0.48);
+    g.add(lump);
+  }
+  const eyeGeo = new THREE.SphereGeometry(0.09,6,6);
+  const eyeMat = new THREE.MeshStandardMaterial({color:0xffe066, emissive:0xffaa00, emissiveIntensity:2.4});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.18,1.05,0.5);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.18,1.05,0.5);
+  g.add(eL,eR);
+  g.userData.body=body;
+}
+
+/* 4: 저주받은 늪지 - 뒤틀린 촉수가 자라난 부풀은 몸체 */
+function buildBodySwamp(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.55,12,10), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.6, emissive:0x2a5a10, emissiveIntensity:0.45}));
+  body.position.y=0.75; body.scale.set(1.1,0.85,1.1);
+  g.add(body);
+  const tentMat = new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(0.75), roughness:0.6, emissive:0x2a5a10, emissiveIntensity:0.4});
+  const tCount = 3+tier;
+  for(let i=0;i<tCount;i++){
+    const ang=(i/tCount)*Math.PI*2;
+    const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.14,0.8,6), tentMat);
+    tent.position.set(Math.cos(ang)*0.45, 0.32, Math.sin(ang)*0.45);
+    tent.rotation.z = Math.cos(ang)*0.95; tent.rotation.x = Math.sin(ang)*0.95;
+    g.add(tent);
+  }
+  const eyeGeo = new THREE.SphereGeometry(0.08,6,6);
+  const eyeMat = new THREE.MeshStandardMaterial({color:0xccff66, emissive:0xaaff33, emissiveIntensity:1.7});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.16,0.95,0.42);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.16,0.95,0.42);
+  g.add(eL,eR);
+  g.userData.body=body;
+}
+
+/* 5: 유령선 묘지 - 다리 없이 떠도는 반투명 유령 */
+function buildBodyGhost(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.52,1.5,10,1,true), new THREE.MeshStandardMaterial({color:baseColor, transparent:true, opacity:0.5, emissive:0x8fd6ff, emissiveIntensity:0.55, side:THREE.DoubleSide}));
+  body.position.y=1.1; body.rotation.x=Math.PI;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27,10,8), new THREE.MeshStandardMaterial({color:0xdfefff, transparent:true, opacity:0.7, emissive:0x8fd6ff, emissiveIntensity:0.85}));
+  head.position.y=1.95;
+  g.add(head);
+  const tatterMat = new THREE.MeshStandardMaterial({color:baseColor, transparent:true, opacity:0.4, emissive:0x8fd6ff, emissiveIntensity:0.4, side:THREE.DoubleSide});
+  for(let i=0;i<2+tier;i++){
+    const ang=(i/(2+tier))*Math.PI*2;
+    const tatter = new THREE.Mesh(new THREE.ConeGeometry(0.13,0.5,4,1,true), tatterMat);
+    tatter.position.set(Math.cos(ang)*0.3, 0.4, Math.sin(ang)*0.3);
+    tatter.rotation.x = Math.PI;
+    g.add(tatter);
+  }
+  const eyeGeo = new THREE.SphereGeometry(0.06,6,6);
+  const eyeMat = new THREE.MeshBasicMaterial({color:0x1a1a2a});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.1,1.98,0.24);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.1,1.98,0.24);
+  g.add(eL,eR);
+  g.userData.body=body;
+  g.userData.floaty=true;
+}
+
+/* 6: 천공의 성 - 로브를 두르고 날개 달린 천사형 */
+function buildBodySky(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.45,1.15,10), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.4, emissive:0xffe8a0, emissiveIntensity:0.35}));
+  body.position.y=1.05;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3,12,10), new THREE.MeshStandardMaterial({color:baseColor.clone().offsetHSL(0,0,0.2), roughness:0.35}));
+  head.position.y=1.95;
+  const wingMat = new THREE.MeshStandardMaterial({color:0xfff6e0, emissive:0xffe0a0, emissiveIntensity:0.55, side:THREE.DoubleSide, transparent:true, opacity:0.9});
+  const wingGeo = new THREE.ConeGeometry(0.7+tier*0.05,1.3,4,1,true);
+  const wL = new THREE.Mesh(wingGeo, wingMat); wL.rotation.z=Math.PI/2.1; wL.position.set(-0.6,1.6,-0.1);
+  const wR = new THREE.Mesh(wingGeo, wingMat); wR.rotation.z=-Math.PI/2.1; wR.position.set(0.6,1.6,-0.1);
+  const eyeGeo = new THREE.SphereGeometry(0.055,6,6);
+  const eyeMat = new THREE.MeshStandardMaterial({color:0xffe8a0, emissive:0xffcc55, emissiveIntensity:1.6});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.11,2.0,0.26);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.11,2.0,0.26);
+  g.add(body,head,wL,wR,eL,eR);
+  g.userData.body=body; g.userData.wings=[wL,wR];
+}
+
+/* 7: 차원의 균열 - 뒤틀린 매듭 형태의 보이드 생명체 */
+function buildBodyRift(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.TorusKnotGeometry(0.32,0.12,72,10), new THREE.MeshStandardMaterial({color:baseColor, emissive:0xaa00ff, emissiveIntensity:1.0, roughness:0.3, metalness:0.5}));
+  body.position.y=1.3;
+  g.add(body);
+  const eyeGeo = new THREE.SphereGeometry(0.07,6,6);
+  const eyeMat = new THREE.MeshBasicMaterial({color:0xffffff});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.14,1.3,0.42);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.14,1.3,0.42);
+  g.add(eL,eR);
+  g.userData.body=body;
+  g.userData.spinBody=true;
+}
+
+/* 8: 종말의 옥좌 - 뿔 달린 악마 해골 */
+function buildBodyApocalypse(g, tier, baseColor){
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.85,1.3,0.6), new THREE.MeshStandardMaterial({color:baseColor, roughness:0.5, emissive:0xff0033, emissiveIntensity:0.55}));
+  body.position.y=1.1;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.48,0.46), new THREE.MeshStandardMaterial({color:baseColor.clone().multiplyScalar(0.7), roughness:0.5, emissive:0xff0033, emissiveIntensity:0.75}));
+  head.position.y=2.0;
+  const hornGeo = new THREE.ConeGeometry(0.09,0.5,6);
+  const hornMat = new THREE.MeshStandardMaterial({color:0x1a0505, emissive:0xff0033, emissiveIntensity:0.5});
+  const h1=new THREE.Mesh(hornGeo,hornMat); h1.position.set(-0.22,2.5,0); h1.rotation.z=0.3;
+  const h2=new THREE.Mesh(hornGeo,hornMat); h2.position.set(0.22,2.5,0); h2.rotation.z=-0.3;
+  const spineMat = new THREE.MeshStandardMaterial({color:0x1a0505, emissive:0xff0033, emissiveIntensity:0.6});
+  for(let i=0;i<2+tier;i++){
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.32,5), spineMat);
+    sp.position.set(0, 1.5+i*0.28, -0.32);
+    sp.rotation.x = -Math.PI/2.4;
+    g.add(sp);
+  }
+  const eyeGeo = new THREE.SphereGeometry(0.08,6,6);
+  const eyeMat = new THREE.MeshStandardMaterial({color:0xff0033, emissive:0xff0033, emissiveIntensity:2.3});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat); eL.position.set(-0.14,2.05,0.25);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat); eR.position.set(0.14,2.05,0.25);
+  g.add(body,head,h1,h2,eL,eR);
+  g.userData.body=body;
+}
+
+/* 스테이지(필드)별 전용 장식 - 같은 티어 몬스터라도 필드마다 완전히 다른 생김새가 되도록
+   테마에 맞는 장식물(잎/돌조각/얼음결정/불꽃균열/촉수/유령안개/후광/보이드큐브/뼈가시)을 덧붙인다.
+   0:숲 1:폐허 2:서리협곡 3:용암 4:늪지 5:유령선 6:천공의성 7:차원균열 8:종말 */
+function decorateMonsterForField(g, tier, fieldIdx){
+  const bodyY = g.userData.body ? g.userData.body.position.y : 1.0;
+  const fieldDecor = [];
+  const n = 2+tier;
+  switch(fieldIdx){
+    case 0: { // 국경의 숲 - 이끼 잎사귀
+      const mat = new THREE.MeshStandardMaterial({color:0x3fae4a, roughness:0.6});
+      for(let i=0;i<n;i++){
+        const ang=(i/n)*Math.PI*2;
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.24,5), mat);
+        leaf.position.set(Math.cos(ang)*0.42, bodyY+0.3+Math.sin(i)*0.18, Math.sin(ang)*0.42);
+        leaf.rotation.z = ang;
+        g.add(leaf); fieldDecor.push(leaf);
+      }
+      break;
+    }
+    case 1: { // 잊혀진 폐허 - 부유하는 균열 돌조각
+      const mat = new THREE.MeshStandardMaterial({color:0x8a8378, roughness:0.9, metalness:0.15});
+      for(let i=0;i<n+1;i++){
+        const ang=(i/(n+1))*Math.PI*2;
+        const shard = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11,0), mat);
+        shard.position.set(Math.cos(ang)*0.66, bodyY+0.15+i*0.09, Math.sin(ang)*0.66);
+        g.add(shard); fieldDecor.push(shard);
+      }
+      break;
+    }
+    case 2: { // 서리 협곡 - 반투명 얼음 결정
+      const mat = new THREE.MeshStandardMaterial({color:0xbfe8ff, transparent:true, opacity:0.8, emissive:0x5ac8ff, emissiveIntensity:0.7, roughness:0.1, metalness:0.35});
+      for(let i=0;i<n+1;i++){
+        const ang=(i/(n+1))*Math.PI*2;
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.15,0), mat);
+        shard.position.set(Math.cos(ang)*0.55, bodyY+0.25+(i%2)*0.32, Math.sin(ang)*0.55);
+        shard.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, 0);
+        g.add(shard); fieldDecor.push(shard); shard.userData.spin=true;
+      }
+      break;
+    }
+    case 3: { // 용암 지대 - 발광하는 불균열 + 지면 용암 웅덩이
+      const mat = new THREE.MeshStandardMaterial({color:0xff5a1a, emissive:0xff3300, emissiveIntensity:2.2});
+      for(let i=0;i<n;i++){
+        const ang=(i/n)*Math.PI*2;
+        const crack = new THREE.Mesh(new THREE.BoxGeometry(0.05,0.34,0.05), mat);
+        crack.position.set(Math.cos(ang)*0.4, bodyY, Math.sin(ang)*0.4);
+        crack.rotation.z = ang;
+        g.add(crack); fieldDecor.push(crack);
+      }
+      const pool = new THREE.Mesh(new THREE.RingGeometry(0.5,0.76,22), new THREE.MeshBasicMaterial({color:0xff4400, transparent:true, opacity:0.55, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false}));
+      pool.rotation.x=-Math.PI/2; pool.position.y=0.04;
+      g.add(pool); fieldDecor.push(pool); pool.userData.spinZ=true;
+      break;
+    }
+    case 4: { // 저주받은 늪지 - 흐물거리는 촉수
+      const mat = new THREE.MeshStandardMaterial({color:0x4a7a2a, emissive:0x2a5a10, emissiveIntensity:0.55, roughness:0.55});
+      for(let i=0;i<n;i++){
+        const ang=(i/n)*Math.PI*2;
+        const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.1,0.5,6), mat);
+        tent.position.set(Math.cos(ang)*0.5, bodyY-0.15, Math.sin(ang)*0.5);
+        tent.rotation.z = Math.cos(ang)*0.6; tent.rotation.x = Math.sin(ang)*0.6;
+        g.add(tent); fieldDecor.push(tent); tent.userData.sway=true; tent.userData.swayPhase=Math.random()*Math.PI*2;
+      }
+      break;
+    }
+    case 5: { // 유령선 묘지 - 반투명 유령 + 떠도는 안개 방울
+      g.traverse(o=>{ if(o.isMesh && o.material){ o.material.transparent=true; o.material.opacity=Math.min(o.material.opacity!=null?o.material.opacity:1, 0.55); } });
+      const mat = new THREE.MeshBasicMaterial({color:0x8fd6ff, transparent:true, opacity:0.4, blending:THREE.AdditiveBlending, depthWrite:false});
+      for(let i=0;i<3;i++){
+        const mist = new THREE.Mesh(new THREE.SphereGeometry(0.17,8,8), mat);
+        mist.position.set((Math.random()-0.5)*0.7, bodyY-0.3+i*0.16, (Math.random()-0.5)*0.7);
+        g.add(mist); fieldDecor.push(mist); mist.userData.drift=true; mist.userData.driftPhase=Math.random()*Math.PI*2;
+      }
+      break;
+    }
+    case 6: { // 천공의 성 - 금빛 후광 + 깃털
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36,0.03,8,20), new THREE.MeshBasicMaterial({color:0xffe8a0, transparent:true, opacity:0.85, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false}));
+      halo.position.y = bodyY+1.05; halo.rotation.x = Math.PI/2.3;
+      g.add(halo); fieldDecor.push(halo); halo.userData.spinZ=true;
+      const fmat = new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xffe8a0, emissiveIntensity:0.5});
+      for(let i=0;i<n;i++){
+        const ang=(i/n)*Math.PI*2;
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.06,0.25,5), fmat);
+        f.position.set(Math.cos(ang)*0.46, bodyY+0.5, Math.sin(ang)*0.46);
+        g.add(f); fieldDecor.push(f);
+      }
+      break;
+    }
+    case 7: { // 차원의 균열 - 궤도를 도는 보이드 조각
+      const mat = new THREE.MeshStandardMaterial({color:0x1a0a2a, emissive:0xaa00ff, emissiveIntensity:1.6});
+      for(let i=0;i<n+1;i++){
+        const cube = new THREE.Mesh(new THREE.OctahedronGeometry(0.1,0), mat);
+        g.add(cube); fieldDecor.push(cube);
+        cube.userData.orbitR = 0.6+Math.random()*0.35;
+        cube.userData.orbitSpeed = 1+Math.random();
+        cube.userData.orbitPhase = Math.random()*Math.PI*2;
+        cube.userData.orbitY = bodyY+Math.random()*0.6;
+      }
+      break;
+    }
+    default: { // 종말의 옥좌 - 뼈 가시 + 검붉은 파멸의 오라
+      const mat = new THREE.MeshStandardMaterial({color:0x3a0a0a, emissive:0xff0033, emissiveIntensity:1.0});
+      for(let i=0;i<n+1;i++){
+        const ang=(i/(n+1))*Math.PI*2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.36,5), mat);
+        spike.position.set(Math.cos(ang)*0.5, bodyY+0.1, Math.sin(ang)*0.5);
+        spike.rotation.z = ang+Math.PI/2;
+        g.add(spike); fieldDecor.push(spike);
+      }
+      const doom = new THREE.Mesh(new THREE.RingGeometry(0.6,0.92,26), new THREE.MeshBasicMaterial({color:0xff0033, transparent:true, opacity:0.45, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false}));
+      doom.rotation.x=-Math.PI/2; doom.position.y=0.04;
+      g.add(doom); fieldDecor.push(doom); doom.userData.spinZ=true;
+      break;
+    }
+  }
+  g.userData.fieldDecor = fieldDecor;
+}
+
+/* 필드 보스 전용 외형 - 왕관 + 강한 발광 오라 링 */
+function createBossMesh(level, colorHex){
+  const g = createMonsterMesh(level, {scale:1});
+  const crownMat = new THREE.MeshStandardMaterial({color:0xffd75a, emissive:0xffb020, emissiveIntensity:1.2, metalness:0.6});
+  const crownGeo = new THREE.TorusGeometry(0.4,0.07,8,16);
+  const crown = new THREE.Mesh(crownGeo, crownMat);
+  crown.rotation.x = Math.PI/2;
+  crown.position.y = 3.3;
+  g.add(crown);
+  if(g.userData.body && g.userData.body.material){
+    g.userData.body.material.color = new THREE.Color(colorHex);
+    g.userData.body.material.emissive = new THREE.Color(colorHex);
+    g.userData.body.material.emissiveIntensity = 0.5;
+  }
+  const auraGeo = new THREE.RingGeometry(1.1,1.3,32);
+  const auraMat = new THREE.MeshBasicMaterial({color:colorHex, transparent:true, opacity:0.5, side:THREE.DoubleSide});
+  const aura = new THREE.Mesh(auraGeo,auraMat);
+  aura.rotation.x=-Math.PI/2; aura.position.y=0.06;
+  g.add(aura);
+  g.userData.aura = aura;
+  return g;
+}
+
+function spawnMonster(){
+  if(!gameStarted) return;
+  const maxAlive = 4 + Math.floor(player.level*0.8);
+  if(monsters.length >= maxAlive) return;
+  const lv = player.level + Math.floor(Math.random()*2) - (Math.random()<0.3?1:0);
+  const clLv = Math.max(1,lv);
+  const species = pickMonsterSpecies();
+  const stats = monsterStatsForLevel(clLv, player.fieldIndex);
+  stats.hp = Math.round(stats.hp*species.hpMult);
+  stats.atk = Math.round(stats.atk*species.atkMult);
+  stats.speed = stats.speed*species.speedMult;
+  stats.goldMin = Math.round(stats.goldMin*(species.goldMult||1));
+  stats.goldMax = Math.round(stats.goldMax*(species.goldMult||1));
+  stats.exp = Math.round(stats.exp*(species.expMult||1));
+  const mesh = createMonsterMesh(clLv, {species});
+  const ang = Math.random()*Math.PI*2;
+  const rad = 16+Math.random()*10;
+  mesh.position.set(playerGroup.position.x+Math.cos(ang)*rad, 0, playerGroup.position.z+Math.sin(ang)*rad);
+  scene.add(mesh);
+  monsters.push({
+    mesh, hp:stats.hp, maxHp:stats.hp, atk:stats.atk, speed:stats.speed,
+    goldMin:stats.goldMin, goldMax:stats.goldMax, exp:stats.exp,
+    atkCooldown:0, level:clLv, hpBar:null, flashTimer:0, isBoss:false,
+    species, ranged:!!species.ranged, rangedCooldown:0,
+    netId: 'm'+(mpMonsterIdCounter++),
+  });
+}
+
+/* ---------------- 필드 보스 스폰 ---------------- */
+function spawnFieldBoss(){
+  if(!gameStarted || fieldBoss) return;
+  const field = FIELD_DATA[player.fieldIndex];
+  const b = field.boss;
+  const lv = Math.max(1, player.level+2);
+  const stats = monsterStatsForLevel(lv, player.fieldIndex);
+  const mesh = createBossMesh(lv, b.color);
+  mesh.scale.setScalar(b.scale);
+  const ang = Math.random()*Math.PI*2;
+  const rad = 10;
+  mesh.position.set(playerGroup.position.x+Math.cos(ang)*rad, 0, playerGroup.position.z+Math.sin(ang)*rad);
+  scene.add(mesh);
+  const hp = Math.round(stats.hp*b.hpMult);
+  fieldBoss = {
+    mesh, hp, maxHp:hp, atk:Math.round(stats.atk*b.atkMult), speed:stats.speed*0.9,
+    goldMin:stats.goldMin*8, goldMax:stats.goldMax*10, exp:stats.exp*6,
+    atkCooldown:0, level:lv, hpBar:null, flashTimer:0, isBoss:true, name:b.name,
+    netId: 'm'+(mpMonsterIdCounter++),
+  };
+  monsters.push(fieldBoss);
+  document.getElementById('bossNameText').textContent = b.icon+' '+b.name;
+  document.getElementById('bossBar').style.display='block';
+  document.getElementById('bossCooldown').style.display='none';
+  spawnFloatingText(mesh.position, '⚠ 필드 보스 등장: '+b.name, {color:'#ff5555', size:36, outline:'#2a0000'}, 2.2, 1.2);
+  spawnParticleBurst(mesh.position, 0xff3355, 24, {spread:5, size:0.22, life:0.8});
+  triggerShake(0.35, 0.5);
+  updateHUD();
+}
+
+let spawnIntervalId=null;
+function spawnLoop(){
+  if(spawnIntervalId) clearInterval(spawnIntervalId);
+  spawnMonster();
+  spawnIntervalId = setInterval(spawnMonster, 2200);
+}
+
+function damageMonster(m, dmg, opts={}){
+  if(m.__isPlayer){
+    // PvP: 같은 방의 다른 플레이어를 때림. 이 클라이언트가 상대의 hp를 직접 깎지 않고
+    // 서버를 거쳐 상대 클라이언트에게 타격 요청만 보낸다(hp/사망 판정은 맞은 당사자가 함).
+    dmg = Math.max(1, Math.round(dmg));
+    spawnFloatingText(m.mesh.position, dmg+'', {color: opts.crit?'#ffe37d':'#ff8a8a', size:opts.crit?54:40});
+    if(mpSocket && mpSocket.connected){
+      mpSocket.emit('mpPvpHit', { targetId:m.__playerId, dmg, crit:!!opts.crit });
+    }
+    return;
+  }
+  if(m.__remote){
+    // 다른 플레이어가 스폰한 몬스터: 이 클라이언트는 hp를 직접 깎지 않고
+    // 실제 소유자(owner) 클라이언트에게 타격 요청만 보낸다. hp/처치 판정은 owner가 함.
+    dmg = Math.max(1, Math.round(dmg));
+    spawnFloatingText(m.mesh.position, dmg+'', {color: opts.crit?'#ffe37d':'#ffffff', size:opts.crit?54:40});
+    if(m.mesh.userData.body && m.mesh.userData.body.material){
+      const bodyMat = m.mesh.userData.body.material;
+      bodyMat.emissive = new THREE.Color(0xffffff);
+      bodyMat.emissiveIntensity = 0.8;
+      setTimeout(()=>{ if(bodyMat) bodyMat.emissiveIntensity = 0; }, 150);
+    }
+    if(mpSocket && mpSocket.connected){
+      mpSocket.emit('mpMonsterHit', { ownerId:m.__ownerId, netId:m.__netId, dmg, crit:!!opts.crit });
+    }
+    return;
+  }
+  m.hp -= dmg;
+  m.flashTimer=0.15;
+  // 이 몬스터를 마지막으로 때린 사람을 기억해둔다(추격 대상 갱신).
+  // opts.attackerId가 없으면 "나(이 몬스터의 주인=로컬 플레이어)"가 때린 것으로 본다.
+  m.lastAttackerId = opts.attackerId || 'self';
+  spawnFloatingText(m.mesh.position, Math.round(dmg)+'', {color: opts.crit?'#ffe37d':'#ffffff', size:opts.crit?54:40});
+  if(m.isBoss){
+    document.getElementById('bossFill').style.width = Math.max(0,m.hp/m.maxHp*100)+'%';
+  }
+  if(m.hp<=0){
+    killMonster(m);
+  }
+}
+
+function killMonster(m){
+  const idx = monsters.indexOf(m);
+  if(idx<0) return;
+  scene.remove(m.mesh);
+  monsters.splice(idx,1);
+  const gold = Math.round(m.goldMin + Math.random()*(m.goldMax-m.goldMin));
+  player.gold += gold;
+  spawnFloatingText(m.mesh.position, '+'+gold+'G', {color:'#e8c15a', size:34});
+  gainExp(m.exp);
+  gainAwaken(m.isBoss?40:6);
+  if(m.isBoss){
+    fieldBoss = null;
+    bossRespawnTimer = 45;
+    document.getElementById('bossBar').style.display='none';
+    spawnFloatingText(m.mesh.position, '🏆 '+m.name+' 처치!', {color:'#ffd75a', size:38, outline:'#3a2000'}, 2.0, 1.4);
+    spawnParticleBurst(m.mesh.position, 0xffd75a, 28, {spread:5.5, size:0.2, life:0.9});
+    triggerShake(0.3, 0.4);
+    updateBossCooldownUI();
+  }
+  updateHUD();
+}
+
+/* ---------------- 경험치/레벨업 ---------------- */
+function gainExp(amount){
+  player.exp += amount;
+  while(player.exp >= player.expToNext){
+    player.exp -= player.expToNext;
+    levelUp();
+  }
+  updateHUD();
+}
+
+function levelUp(){
+  player.level++;
+  player.expToNext = Math.round(60 + player.level*30 + Math.pow(player.level,1.4)*4);
+  player.levelHpBonus += Math.round(player.data.baseHp*0.14);
+  player.levelAtkBonus += Math.round(player.data.baseAtk*0.12)+1;
+  player.statPoints += 3;
+  const missingBefore = player.maxHp - player.hp;
+  recalcDerivedStats();
+  // 레벨업 시 완전 회복 대신, 부족한 체력의 절반만 채워준다
+  player.hp = Math.min(player.maxHp, Math.max(player.hp, player.maxHp - Math.round(missingBefore*0.5)));
+  const popup = document.getElementById('levelPopup');
+  popup.textContent = 'LEVEL UP! Lv.'+player.level;
+  popup.style.transition='none';
+  popup.style.opacity='1';
+  popup.style.transform='translate(-50%,-50%) scale(1.3)';
+  requestAnimationFrame(()=>{
+    popup.style.transition='opacity 1.2s ease, transform 1.2s ease';
+    popup.style.opacity='0';
+    popup.style.transform='translate(-50%,-70%) scale(1)';
+  });
+  checkFieldUnlock();
+}
+
+/* ---------------- 각성 게이지 ---------------- */
+function gainAwaken(amount){
+  if(player.awakenActive) return;
+  player.awakenGauge = Math.min(100, player.awakenGauge+amount);
+  updateHUD();
+}
+
+/* ---------------- 공격/스킬 로직 ---------------- */
+function nearestMonster(maxRange=999){
+  let best=null, bestD=Infinity;
+  combatTargets().forEach(m=>{
+    const d = m.mesh.position.distanceTo(playerGroup.position);
+    if(d<bestD && d<=maxRange){ bestD=d; best=m; }
+  });
+  return best;
+}
+
+// 스킬을 "가장 가까운 몬스터"가 아니라 마우스가 가리키는 바닥 지점으로 날리기 위한 좌표 계산.
+// 카메라에서 현재 마우스 화면 좌표로 레이를 쏴서 y=0 바닥 평면과 만나는 지점을 구하고,
+// 너무 멀리 떨어진 곳을 찍었을 때는 maxRange 안쪽으로 당겨온다(사거리 제한 유지).
+function getMouseWorldPos(maxRange=999){
+  if(!skillRaycaster){
+    skillRaycaster = new THREE.Raycaster();
+    skillGroundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+  }
+  const ndc = new THREE.Vector2(
+    (mouseClientX/window.innerWidth)*2-1,
+    -(mouseClientY/window.innerHeight)*2+1
+  );
+  skillRaycaster.setFromCamera(ndc, camera);
+  const hit = new THREE.Vector3();
+  if(!skillRaycaster.ray.intersectPlane(skillGroundPlane, hit)) return null;
+  if(!playerGroup) return hit;
+  const fromPlayer = hit.clone().sub(playerGroup.position);
+  fromPlayer.y = 0;
+  if(fromPlayer.length()>maxRange){
+    fromPlayer.setLength(maxRange);
+    hit.copy(playerGroup.position).add(fromPlayer);
+    hit.y = 0;
+  }
+  return hit;
+}
+
+// 내 몬스터(로컬) + 같은 방 다른 플레이어가 스폰한 몬스터(원격) + 같은 방 다른 플레이어(PvP 대상)를
+// 합친 "때릴 수 있는 대상" 목록.
+// 원격 몬스터/플레이어 항목은 mpRemoteMonsters / mpOtherPlayers 안의 실제 객체를 그대로 재사용해서
+// (새로 안 만들어서) 참조 동일성이 필요한 코드(투사체 유도 타겟 등)도 그대로 동작함.
+// 다른 플레이어 항목은 __isPlayer:true 로 표시해두고, damageMonster()가 이 표시를 보고
+// "몬스터 hp를 깎는 대신 서버를 거쳐 PvP 타격 요청을 보내는" 쪽으로 갈라태운다.
+function combatTargets(){
+  const list = monsters.slice();
+  Object.values(mpRemoteMonsters).forEach(bucket=>{
+    Object.values(bucket).forEach(rm=>{ if(rm.mesh && rm.mesh.parent) list.push(rm); });
+  });
+  Object.keys(mpOtherPlayers).forEach(id=>{
+    const rp = mpOtherPlayers[id];
+    if(rp && rp.mesh && rp.mesh.parent){
+      list.push({ __isPlayer:true, __playerId:id, mesh:rp.mesh, hp: rp.hp!=null?rp.hp:1, maxHp: rp.maxHp||1 });
+    }
+  });
+  return list;
+}
+
+function faceDirection(dir){
+  if(dir.lengthSq()<0.0001) return;
+  const ang = Math.atan2(dir.x, dir.z);
+  playerGroup.rotation.y = ang;
+}
+
+/* 카메라가 회전해도 W가 항상 '화면 위쪽(카메라 기준 앞)'을 향하도록 계산.
+   기존에는 월드 고정 축(WASD=X/Z)만 사용해서 화면을 돌리면 앞뒤가 반전된 것처럼 보였음 */
+function getCameraRelativeMoveDir(){
+  const wComp = (keys['KeyW']?1:0)-(keys['KeyS']?1:0);
+  const dComp = (keys['KeyD']?1:0)-(keys['KeyA']?1:0);
+  const dir = new THREE.Vector3();
+  if(wComp===0 && dComp===0) return dir;
+  const forward = new THREE.Vector3(-Math.sin(camAngle),0,-Math.cos(camAngle)); // 카메라 기준 화면 위쪽
+  const right = new THREE.Vector3(Math.cos(camAngle),0,-Math.sin(camAngle));    // 카메라 기준 화면 오른쪽
+  dir.addScaledVector(forward, wComp).addScaledVector(right, dComp);
+  if(dir.lengthSq()>0) dir.normalize();
+  return dir;
+}
+
+function doBasicAttack(){
+  if(!gameStarted || document.getElementById('shop').style.display==='flex' || document.getElementById('statsPanel').style.display==='flex') return;
+  if(player.swingTimer>0) return;
+  player.swingTimer=0.32;
+  const range = player.data.atkRange;
+  let hitAny=false;
+  combatTargets().forEach(m=>{
+    const d = m.mesh.position.distanceTo(playerGroup.position);
+    if(d<=range){
+      hitAny=true;
+      const dmg = player.atk*player.buffAtkMult*(0.85+Math.random()*0.3);
+      damageMonster(m, dmg);
+      spawnParticleBurst(m.mesh.position, player.data.accent, 6, {spread:2.2, size:0.1, life:0.35});
+    }
+  });
+  // 무기 스윙 애니메이션 + 참격 이펙트
+  const weapon = playerGroup.userData.weapon;
+  if(weapon){ weapon.visible=true; }
+  spawnSlashEffect(range);
+  animateSwing();
+}
+
+/* 평타 참격(슬래시) 이펙트 - 캐릭터 정면에 부채꼴 잔상을 짧게 표시 */
+function spawnSlashEffect(range){
+  const r = Math.max(1.6, range);
+  const accent = player.data.accent||0xffffff;
+  const whiteEdge = new THREE.Color(accent).lerp(new THREE.Color(0xffffff), 0.7);
+  const geo = new THREE.RingGeometry(r*0.35, r*0.95, 24, 1, -Math.PI*0.32, Math.PI*0.64);
+  const mat = new THREE.MeshBasicMaterial({color:accent, transparent:true, opacity:0.9, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false});
+  const slash = new THREE.Mesh(geo, mat);
+  slash.rotation.x = -Math.PI/2;
+  slash.position.copy(playerGroup.position); slash.position.y = 1.1;
+  slash.rotation.z = -playerGroup.rotation.y;
+  scene.add(slash);
+  // 밝은 흰색 가장자리 라인을 살짝 지연시켜 겹쳐, 참격에 날카로운 잔광을 더한다
+  const edgeGeo = new THREE.RingGeometry(r*0.85, r*0.98, 24, 1, -Math.PI*0.32, Math.PI*0.64);
+  const edgeMat = new THREE.MeshBasicMaterial({color:whiteEdge, transparent:true, opacity:1, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false});
+  const edge = new THREE.Mesh(edgeGeo, edgeMat);
+  edge.rotation.copy(slash.rotation); edge.position.copy(slash.position);
+  scene.add(edge);
+  const start = performance.now();
+  (function step(){
+    const t = (performance.now()-start)/220;
+    if(t>=1){ scene.remove(slash); slash.geometry.dispose(); slash.material.dispose(); scene.remove(edge); edge.geometry.dispose(); edge.material.dispose(); return; }
+    slash.material.opacity = 0.9*(1-t);
+    slash.scale.setScalar(1+t*0.55);
+    edge.material.opacity = 1-t*t;
+    edge.scale.setScalar(1+t*0.65);
+    requestAnimationFrame(step);
+  })();
+}
+
+function animateSwing(){
+  const start = performance.now();
+  function step(){
+    const t = (performance.now()-start)/280;
+    if(t>=1){ playerGroup.rotation.z=0; return; }
+    playerGroup.rotation.z = Math.sin(t*Math.PI)*0.35;
+    requestAnimationFrame(step);
+  }
+  step();
+}
+
+function doSkill(){
+  if(!gameStarted || document.getElementById('shop').style.display==='flex' || document.getElementById('statsPanel').style.display==='flex') return;
+  if(player.skillCooldownTimer>0) return;
+  player.skillCooldownTimer = player.skillCooldownMax;
+
+  const cls = player.classKey;
+  const sr = player.superRebirth;
+  const srMult = sr ? 1.7 : 1;
+  if(cls==='choi'){
+    // 최종우 - 낙석 주의(초월 전) / 달 추락 주의(초월 후)
+    if(sr){
+      // [달 추락 주의] 하늘에서 아주 큰 달을 여러 개 떨어뜨린다
+      spawnFloatingText(playerGroup.position, player.data.skillName+'!', {color:'#dfe9ff', size:48, outline:'#2a1450', yOffset:2.8, noJitter:true}, 1.2, 1.8);
+      const basePos = getMouseWorldPos(24) || playerGroup.position.clone().add(new THREE.Vector3(Math.sin(playerGroup.rotation.y)*7,0,Math.cos(playerGroup.rotation.y)*7));
+      const dmgPer = player.atk*player.buffAtkMult*2.6*srMult;
+      const moonCount = 4;
+      for(let i=0;i<moonCount;i++){
+        const off = new THREE.Vector3((Math.random()-0.5)*8,0,(Math.random()-0.5)*8);
+        setTimeout(()=>{
+          dropGiantMoon(basePos.clone().add(off), dmgPer, {radius:2.4, color:0xf2f6ff, glow:i%2?0xc4a3ff:0x8fb6ff, explodeR:7, fallDur:820, startY:42});
+        }, i*180);
+      }
+      gainAwaken(22);
+    } else {
+      // [낙석 주의] 하늘에서 작은 달 파편들을 떨어뜨린다
+      const centerPos = getMouseWorldPos(22) || playerGroup.position.clone().add(new THREE.Vector3(Math.sin(playerGroup.rotation.y)*6,0,Math.cos(playerGroup.rotation.y)*6));
+      spawnFloatingText(playerGroup.position, player.data.skillName+'!', {color:'#dfe9ff', size:44, outline:'#2a1450', yOffset:2.6, noJitter:true}, 1.0, 1.8);
+      const dmgPer = player.atk*player.buffAtkMult*1.4*srMult;
+      rainMoonFragments(centerPos, 10, dmgPer, {radius:5.5, fragSize:0.42, delay:70, color:0xc4d8ff, glow:0x8fb6ff});
+      gainAwaken(16);
+    }
+    // 스킬 발동 시 머리 위 달이 빛남
+    const mo = playerGroup.userData.moonOrb;
+    if(mo){
+      spawnParticleBurst(playerGroup.position, 0x8fb6ff, 14, {spread:2.4, size:0.13, life:0.5});
+    }
+    updateHUD();
+    return;
+  }
+  if(cls==='hyunjiho' && sr){
+    // "예린아 나랑 결혼하자" - 미친듯한 파장을 내뿜는 광역기
+    const dmg = player.atk*player.buffAtkMult*3.4;
+    let hit=0;
+    combatTargets().forEach(m=>{
+      if(m.mesh.position.distanceTo(playerGroup.position)<=6.5){ damageMonster(m, dmg, {crit:true}); hit++; }
+    });
+    spawnFloatingText(playerGroup.position, '예린아 나랑 결혼하자!!', {color:'#fff1f8', size:52, outline:'#5a0026', yOffset:3.0, noJitter:true}, 1.4, 1.6);
+    spawnShockRing(playerGroup.position, 0xff6fae, 6.5);
+    spawnShockRing(playerGroup.position, 0xffe37d, 4.8);
+    spawnShockRing(playerGroup.position, 0xffffff, 3.0);
+    spawnParticleBurst(playerGroup.position, 0xff6fae, 44, {spread:7, size:0.2, life:0.9});
+    spawnParticleBurst(playerGroup.position, 0xffe37d, 24, {spread:5, size:0.16, life:0.7});
+    triggerShake(0.4, 0.4);
+    gainAwaken(hit>0?26:10);
+    updateHUD();
+    return;
+  }
+  else if(cls==='warrior'){
+    const dmg = player.atk*player.buffAtkMult*2.3*srMult;
+    let hit=0;
+    combatTargets().forEach(m=>{
+      if(m.mesh.position.distanceTo(playerGroup.position)<=(sr?5.4:4.2)){
+        damageMonster(m, dmg, {crit:true}); hit++;
+      }
+    });
+    spawnFloatingText(playerGroup.position, player.data.skillName+'!', {color: sr?'#ffe08a':'#ff6a6a', size: sr?52:44, yOffset:2.3}, 1.0, 2.0);
+    if(hit>0) gainAwaken(20); else gainAwaken(8);
+    spawnShockRing(playerGroup.position, sr?0xffe08a:0xff5555, sr?6.2:4.2);
+    spawnShockRing(playerGroup.position, 0xffb060, sr?4.4:3.0);
+    if(sr) spawnShockRing(playerGroup.position, 0xffffff, 3.0);
+    spawnParticleBurst(playerGroup.position, sr?0xffe08a:0xff5555, sr?38:22, {spread: sr?6.4:4.5, size:0.18, life:0.7});
+    triggerShake(sr?0.32:0.18, sr?0.36:0.22);
+  }
+  else if(cls==='mage'){
+    const dir = new THREE.Vector3(Math.sin(playerGroup.rotation.y),0,Math.cos(playerGroup.rotation.y));
+    const aimPos = getMouseWorldPos(30);
+    if(aimPos && aimPos.distanceTo(playerGroup.position)>0.01){
+      dir.copy(aimPos).sub(playerGroup.position).normalize();
+    }
+    // 화염구 본체 + 외곽 글로우 + 회전 링으로 구성된 화려한 이펙트, 목표를 향해 유도됨(명중률 개선)
+    const ballGroup = new THREE.Group();
+    const fireColor = sr? 0xaa00ff : 0xff5500;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(sr?0.5:0.36,16,14), new THREE.MeshStandardMaterial({color:sr?0xe8c2ff:0xffe1a0, emissive:fireColor, emissiveIntensity:2.2}));
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(sr?0.86:0.62,14,12), new THREE.MeshBasicMaterial({color:sr?0xaa00ff:0xff7a3d, transparent:true, opacity:0.35}));
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(sr?0.78:0.55,0.08,8,18), new THREE.MeshBasicMaterial({color:sr?0xff4de0:0xffb060, transparent:true, opacity:0.85}));
+    ring1.rotation.x = Math.PI/2.3;
+    const ring2 = ring1.clone(); ring2.rotation.y = Math.PI/2.5;
+    ballGroup.add(core, shell, ring1, ring2);
+    if(sr){ const ring3=ring1.clone(); ring3.rotation.x=Math.PI/1.7; ballGroup.add(ring3); }
+    ballGroup.position.copy(playerGroup.position); ballGroup.position.y=1.3;
+    scene.add(ballGroup);
+    projectiles.push({
+      mesh:ballGroup, dir, speed:sr?23:19, life:2.4,
+      dmg:player.atk*player.buffAtkMult*2.6*srMult, hitSet:new Set(),
+      homing:false, target:null, hitRadius:sr?2.1:1.55,
+      explosive:sr, explodeR: sr?6.5:0,
+    });
+    spawnFloatingText(playerGroup.position, player.data.skillName+'!', {color: sr?'#e8a0ff':'#c58bff', size: sr?42:34});
+    if(sr){ spawnParticleBurst(playerGroup.position, 0xaa00ff, 18, {spread:2.4, size:0.15, life:0.5}); }
+    gainAwaken(sr?24:16);
+  }
+  else if(cls==='fairy'){
+    const heal = Math.round(player.maxHp*(sr?0.24:0.3));
+    player.hp = Math.min(player.maxHp, player.hp+heal);
+    player.buffAtkMult = sr?1.7:1.5; player.buffAtkTimer = sr?6.5:5.0;
+    if(sr){
+      // 심판의 깃털: 자가회복 + 광역 피해
+      const dmg = player.atk*player.buffAtkMult*2.4;
+      combatTargets().forEach(m=>{ if(m.mesh.position.distanceTo(playerGroup.position)<=5.5) damageMonster(m, dmg, {crit:true}); });
+      spawnParticleBurst(playerGroup.position, 0x1a0a2a, 30, {spread:5.5, size:0.16, life:0.8});
+      spawnShockRing(playerGroup.position, 0xff4de0, 5.5);
+    }
+    spawnFloatingText(playerGroup.position, '+'+heal+' HP', {color:'#7dffb0', size: sr?40:34, yOffset:2.0});
+    spawnFloatingText(playerGroup.position, player.data.skillName+'!', {color: sr?'#ff4de0':'#ffe37d', size: sr?42:36, yOffset:2.8}, 1.1, 2.2);
+    spawnShockRing(playerGroup.position, sr?0xff4de0:0x7dffb0, sr?4.6:3.6);
+    spawnShockRing(playerGroup.position, 0xffe37d, 2.2);
+    spawnParticleBurst(playerGroup.position, sr?0xff4de0:0x7dffb0, sr?32:20, {spread: sr?4.8:3.6, size:0.15, life:0.75});
+    gainAwaken(sr?26:20);
+  }
+  else if(cls==='hyunjiho'){
+    player.rolling=true; player.rollTimer=0.45; player.invulnerable=true;
+    let mdir = new THREE.Vector3(Math.sin(playerGroup.rotation.y),0,Math.cos(playerGroup.rotation.y));
+    const rollMv = getCameraRelativeMoveDir();
+    if(rollMv.lengthSq()>0.001) mdir = rollMv;
+    player.rollDir.copy(mdir);
+    player._rollHitSet = new Set();
+    spawnFloatingText(playerGroup.position, player.data.skillName+'!', {color:'#fff1b8', size:46, outline:'#5a2a00', yOffset:2.6, noJitter:true}, 1.1, 2.0);
+    spawnShockRing(playerGroup.position, 0xffce54, 3.2);
+    spawnShockRing(playerGroup.position, 0xffe8b0, 2.0);
+    spawnParticleBurst(playerGroup.position, 0xd8a24a, 20, {spread:3.4, size:0.15, life:0.55});
+    gainAwaken(10);
+  }
+  updateHUD();
+}
+
+function spawnShockRing(pos,color,maxR){
+  // 글로우가 도는 발광 링(가산 블렌딩) + 안쪽 밝은 코어 링 이중 구성으로 타격감을 강화
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2,0.4,32), new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.9,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2; ring.position.copy(pos); ring.position.y=0.05;
+  scene.add(ring);
+  const coreColor = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55);
+  const core = new THREE.Mesh(new THREE.RingGeometry(0.1,0.2,32), new THREE.MeshBasicMaterial({color:coreColor,transparent:true,opacity:1,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  core.rotation.x=-Math.PI/2; core.position.copy(pos); core.position.y=0.06;
+  scene.add(core);
+  const start=performance.now();
+  function step(){
+    const t=(performance.now()-start)/450;
+    if(t>=1){ scene.remove(ring); scene.remove(core); return; }
+    const r = 0.3+maxR*t;
+    ring.geometry.dispose();
+    ring.geometry = new THREE.RingGeometry(r*0.8,r,32);
+    ring.material.opacity = 0.9*(1-t*t);
+    const cr = 0.15+maxR*0.55*t;
+    core.geometry.dispose();
+    core.geometry = new THREE.RingGeometry(Math.max(0.02,cr*0.7),cr,32);
+    core.material.opacity = Math.max(0,1-t*1.6);
+    requestAnimationFrame(step);
+  }
+  step();
+}
+
+/* ==================================================================================
+   최종우(달) 전용 이펙트 함수들
+   ================================================================================== */
+
+/* 발광하는 달 메쉬를 하나 만든다 (표면 + 외곽 글로우 + 고리). 색상 지정 가능 */
+function makeMoonMesh(radius, {color=0xf2f6ff, glowColor=0x8fb6ff, emissive=1.6, withRing=false, ringColor=0xc4d8ff, label=null}={}){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 20, 16),
+    new THREE.MeshStandardMaterial({color, emissive:glowColor, emissiveIntensity:emissive, roughness:0.7})
+  );
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(radius*1.4, 16, 12),
+    new THREE.MeshBasicMaterial({color:glowColor, transparent:true, opacity:0.25})
+  );
+  g.add(body, glow);
+  g.userData.body = body;
+  g.userData.glow = glow;
+  if(withRing){
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius*1.5, radius*1.9, 40),
+      new THREE.MeshBasicMaterial({color:ringColor, transparent:true, opacity:0.7, side:THREE.DoubleSide})
+    );
+    ring.rotation.x = Math.PI/2.3;
+    g.add(ring);
+    g.userData.ring = ring;
+  }
+  if(label){
+    const sprite = makeTextSprite(label, {color:'#fff8e0', size:40, weight:'bold', outline:'#3a1a5a'});
+    sprite.position.set(0,0,radius+0.15);
+    g.add(sprite);
+    g.userData.label = sprite;
+  }
+  return g;
+}
+
+/* 하늘에서 작은 달 파편 여러 개가 떨어지는 이펙트 - 낙석 주의 / 달 추락 주의 */
+function rainMoonFragments(centerPos, count, dmgPer, {radius=5, fragSize=0.4, delay=60, color=0xc4d8ff, glow=0x8fb6ff, shockOnLand=true}={}){
+  let hitCount=0;
+  for(let i=0;i<count;i++){
+    setTimeout(()=>{
+      if(!gameStarted) return;
+      const ang = Math.random()*Math.PI*2;
+      const r = Math.random()*radius;
+      const land = new THREE.Vector3(centerPos.x+Math.cos(ang)*r, 0, centerPos.z+Math.sin(ang)*r);
+      const frag = makeMoonMesh(fragSize*(0.7+Math.random()*0.7), {color, glowColor:glow, emissive:1.8});
+      frag.position.set(land.x, 30+Math.random()*10, land.z);
+      frag.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+      scene.add(frag);
+      // 트레일
+      const trail = setInterval(()=>{
+        if(!gameStarted){ clearInterval(trail); return; }
+        spawnParticleBurst(frag.position, glow, 3, {spread:0.8, size:0.1, life:0.3});
+      }, 40);
+      const start = performance.now();
+      const dur = 500;
+      (function fall(){
+        const t = (performance.now()-start)/dur;
+        if(t>=1){
+          clearInterval(trail);
+          scene.remove(frag);
+          if(shockOnLand){
+            spawnShockRing(land, glow, fragSize*4);
+            spawnParticleBurst(land, color, 12, {spread:fragSize*5, size:0.13, life:0.5});
+            triggerShake(0.12, 0.18);
+          }
+          combatTargets().forEach(m=>{
+            if(m.mesh.position.distanceTo(land) < fragSize*2.6){
+              damageMonster(m, dmgPer, {crit:true}); hitCount++;
+            }
+          });
+          return;
+        }
+        frag.position.y = 30*(1-t);
+        frag.rotation.x += 0.2; frag.rotation.y += 0.18;
+        requestAnimationFrame(fall);
+      })();
+    }, i*delay);
+  }
+  return ()=>hitCount;
+}
+
+/* 하늘에서 거대한 달이 떨어지는 이펙트 - 달 추락 / 행성 파괴 달 */
+function dropGiantMoon(pos, dmg, {radius=3.2, label=null, color=0xf2f6ff, glow=0xc4a3ff, explodeR=9, fallDur=900, startY=46, multicolor=false}={}){
+  const moon = makeMoonMesh(radius, {color, glowColor:glow, emissive:2.2, withRing:true, ringColor:glow, label});
+  moon.position.set(pos.x, startY, pos.z);
+  scene.add(moon);
+  // 임팩트 트레일
+  const trail = setInterval(()=>{
+    if(!gameStarted){ clearInterval(trail); return; }
+    spawnParticleBurst(moon.position, glow, 5, {spread:1.5, size:0.14, life:0.4});
+  }, 45);
+  const start = performance.now();
+  let exploded=false;
+  (function fall(){
+    const t = (performance.now()-start)/fallDur;
+    moon.position.y = startY*(1-Math.min(1,t))*(1-Math.min(1,t));
+    moon.rotation.y += 0.02;
+    if(moon.userData.ring) moon.userData.ring.rotation.z += 0.05;
+    if(moon.position.y<=radius*0.5 && !exploded){
+      exploded=true;
+      clearInterval(trail);
+      scene.remove(moon);
+      // 초대형 폭발
+      triggerMoonExplosion(pos, explodeR, dmg, {color, glow, multicolor});
+      return;
+    }
+    if(!exploded && gameStarted) requestAnimationFrame(fall);
+    else if(!gameStarted) clearInterval(trail);
+  })();
+}
+
+/* 달 폭발 전용 초대형 이펙트 - 다중 충격파 + 먼지 + 화면 흔들림 */
+function triggerMoonExplosion(pos, maxR, dmg, {color=0xf2f6ff, glow=0xc4a3ff, multicolor=false}={}){
+  // 중심 구체들
+  const outer = new THREE.Mesh(new THREE.SphereGeometry(0.6,20,16), new THREE.MeshBasicMaterial({color:glow, transparent:true, opacity:0.9}));
+  outer.position.copy(pos); outer.position.y=1.5; scene.add(outer);
+  const mid = outer.clone(); mid.material = new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.8}); mid.scale.set(0.7,0.7,0.7); scene.add(mid);
+  // 충격파 다중 링
+  spawnShockRing(pos, color, maxR*0.8);
+  setTimeout(()=>spawnShockRing(pos, glow, maxR), 100);
+  setTimeout(()=>spawnShockRing(pos, 0xffffff, maxR*0.5), 200);
+  if(multicolor){
+    setTimeout(()=>spawnShockRing(pos, 0xff9de8, maxR*1.2), 300);
+    setTimeout(()=>spawnShockRing(pos, 0x8fb6ff, maxR*0.9), 400);
+  }
+  spawnParticleBurst(pos, color, 44, {spread:maxR*1.1, size:0.24, life:1.0});
+  spawnParticleBurst(pos, glow, 30, {spread:maxR*0.8, size:0.18, life:0.85});
+  triggerShake(0.6, 0.55);
+  let dealt=false;
+  const start = performance.now();
+  (function step(){
+    const t=(performance.now()-start)/1100;
+    if(t>=1){ scene.remove(outer); scene.remove(mid); return; }
+    const s = 0.6 + maxR*Math.min(1, t*1.6);
+    outer.scale.set(s,s,s);
+    mid.scale.set(s*0.7, s*0.7, s*0.7);
+    outer.material.opacity = 0.9*(1-t);
+    mid.material.opacity = 0.8*(1-t);
+    if(!dealt && t>0.1){
+      dealt=true;
+      combatTargets().forEach(m=>{
+        if(m.mesh.position.distanceTo(pos)<=maxR) damageMonster(m, dmg, {crit:true});
+      });
+    }
+    requestAnimationFrame(step);
+  })();
+}
+
+/* 은하계를 소환해 그 안에서 달이 뿜어져 나오는 궁극 이펙트 - 행성 파괴 */
+function summonGalaxy(pos, dmg, {duration=2600, moonCount=18, radius=7}={}){
+  const center = new THREE.Group();
+  center.position.copy(pos);
+  // 은하 원반 (회전하는 소용돌이)
+  const discMat = new THREE.MeshBasicMaterial({color:0xc4a3ff, transparent:true, opacity:0.45, side:THREE.DoubleSide});
+  const disc = new THREE.Mesh(new THREE.RingGeometry(1.0, radius, 48), discMat);
+  disc.rotation.x = -Math.PI/2; disc.position.y = 0.3;
+  center.add(disc);
+  const disc2 = new THREE.Mesh(new THREE.RingGeometry(radius*0.4, radius*0.7, 48), new THREE.MeshBasicMaterial({color:0x8fb6ff, transparent:true, opacity:0.4, side:THREE.DoubleSide}));
+  disc2.rotation.x = -Math.PI/2; disc2.position.y = 0.4; center.add(disc2);
+  // 중심 코어 (밝은 별)
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.8,16,14), new THREE.MeshBasicMaterial({color:0xffffff}));
+  core.position.y = 0.6; center.add(core);
+  const coreGlow = new THREE.Mesh(new THREE.SphereGeometry(1.6,16,14), new THREE.MeshBasicMaterial({color:0xc4a3ff, transparent:true, opacity:0.3}));
+  coreGlow.position.y = 0.6; center.add(coreGlow);
+  scene.add(center);
+  spawnFloatingText(pos, '✦ 행성 파괴 ✦', {color:'#c4a3ff', size:50, outline:'#2a0a5a', yOffset:3.4, noJitter:true}, 1.8, 1.4);
+
+  let elapsed = 0;
+  let moonIdx = 0;
+  const interval = setInterval(()=>{
+    if(!gameStarted){ clearInterval(interval); scene.remove(center); return; }
+    elapsed += 110;
+    disc.rotation.z += 0.06; disc2.rotation.z -= 0.04;
+    core.scale.setScalar(1+Math.sin(performance.now()*0.01)*0.2);
+    // 은하 가장자리에서 달이 뿜어져 나와 바깥으로 날아감
+    if(moonIdx < moonCount){
+      const ang = Math.random()*Math.PI*2;
+      const r0 = radius*0.6;
+      const moon = makeMoonMesh(0.5+Math.random()*0.4, {color:0xf2f6ff, glowColor:0x8fb6ff, emissive:2.0, withRing:Math.random()<0.5, ringColor:0xc4a3ff});
+      moon.position.set(pos.x+Math.cos(ang)*r0, 1.2+Math.random()*2, pos.z+Math.sin(ang)*r0);
+      scene.add(moon);
+      const dir = new THREE.Vector3(Math.cos(ang), 0.4+Math.random()*0.5, Math.sin(ang)).normalize();
+      const speed = 12+Math.random()*8;
+      const hitSet = new Set();
+      const mstart = performance.now();
+      (function fly(){
+        const t=(performance.now()-mstart)/1000;
+        if(t>1.4){ scene.remove(moon); return; }
+        moon.position.addScaledVector(dir, speed*0.016);
+        moon.rotation.y += 0.2;
+        moon.material = moon.material; // noop
+        combatTargets().forEach(m=>{
+          if(!hitSet.has(m) && m.mesh.position.distanceTo(moon.position)<1.5){
+            hitSet.add(m);
+            damageMonster(m, dmg*0.5, {crit:true});
+            spawnShockRing(m.mesh.position, 0xc4a3ff, 2.0);
+          }
+        });
+        requestAnimationFrame(fly);
+      })();
+      moonIdx++;
+    }
+    if(elapsed>=duration){
+      clearInterval(interval);
+      // 은하 붕괴 - 중심 대폭발
+      triggerMoonExplosion(pos, radius*1.3, dmg, {color:0xf2f6ff, glow:0xc4a3ff, multicolor:true});
+      scene.remove(center);
+    }
+  }, 110);
+  triggerShake(0.4, 0.4);
+}
+
+/* 블랙홀을 소환해 그 안에서 달 메테오 수십만 개(연출상 다수)가 쏟아져 필드 전체를 멸하는 궁극기 - 우주 파괴 */
+function summonBlackHoleAnnihilation(pos, dmg){
+  const center = new THREE.Group();
+  center.position.copy(pos);
+  // 블랙홀 코어 (새까만 구체 + 보라색 흡수 원반)
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(1.8,20,16), new THREE.MeshBasicMaterial({color:0x05030f}));
+  hole.position.y = 2.5; center.add(hole);
+  const accretion1 = new THREE.Mesh(new THREE.RingGeometry(2.0,2.6,48), new THREE.MeshBasicMaterial({color:0x8fb6ff, transparent:true, opacity:0.7, side:THREE.DoubleSide}));
+  accretion1.rotation.x = -Math.PI/2.1; accretion1.position.y=2.5; center.add(accretion1);
+  const accretion2 = new THREE.Mesh(new THREE.RingGeometry(2.7,3.6,48), new THREE.MeshBasicMaterial({color:0xc4a3ff, transparent:true, opacity:0.5, side:THREE.DoubleSide}));
+  accretion2.rotation.x = -Math.PI/2.3; accretion2.position.y=2.5; center.add(accretion2);
+  const accretion3 = new THREE.Mesh(new THREE.RingGeometry(3.8,5.0,48), new THREE.MeshBasicMaterial({color:0xff9de8, transparent:true, opacity:0.35, side:THREE.DoubleSide}));
+  accretion3.rotation.x = -Math.PI/2.5; accretion3.position.y=2.5; center.add(accretion3);
+  scene.add(center);
+
+  spawnFloatingText(pos, '★ 우주 파괴 ★', {color:'#ff9de8', size:64, outline:'#2a0020', yOffset:4.0, noJitter:true}, 2.4, 1.2);
+  triggerShake(0.5, 0.5);
+
+  // 1단계: 블랙홀이 회전하며 주변을 흡수하는 연출
+  let phase=0;
+  const phaseInterval = setInterval(()=>{
+    if(!gameStarted){ clearInterval(phaseInterval); scene.remove(center); return; }
+    accretion1.rotation.z += 0.12; accretion2.rotation.z -= 0.08; accretion3.rotation.z += 0.05;
+    hole.scale.setScalar(1+Math.sin(performance.now()*0.008)*0.1);
+    phase++;
+    // 흡수되는 파티클
+    for(let i=0;i<4;i++){
+      const ang = Math.random()*Math.PI*2;
+      const r = 8+Math.random()*4;
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.12,5,4), new THREE.MeshBasicMaterial({color:0xc4a3ff, transparent:true, opacity:1}));
+      p.position.set(pos.x+Math.cos(ang)*r, 2+Math.random()*5, pos.z+Math.sin(ang)*r);
+      scene.add(p);
+      const toC = new THREE.Vector3().subVectors(new THREE.Vector3(pos.x,2.5,pos.z), p.position).normalize();
+      const ps = performance.now();
+      (function sucked(){
+        const t=(performance.now()-ps)/700;
+        if(t>=1){ scene.remove(p); return; }
+        p.position.addScaledVector(toC, (8+t*16)*0.016);
+        p.scale.setScalar(1-t);
+        requestAnimationFrame(sucked);
+      })();
+    }
+    if(phase>14){
+      clearInterval(phaseInterval);
+      // 2단계: 블랙홀에서 달 메테오가 폭발적으로 쏟아짐
+      explodeMoonMeteors(pos, dmg, ()=>{
+        scene.remove(center);
+      });
+    }
+  }, 80);
+}
+
+/* 블랙홀에서 달 메테오를 폭포수처럼 쏟아내며 필드의 모든 적을 확정 타격 - 우주 파괴 2단계 */
+function explodeMoonMeteors(pos, dmg, onDone){
+  const total = 60; // 연출용 다수 메테오
+  let fired=0, finished=0;
+  const meteorInterval = setInterval(()=>{
+    if(!gameStarted){ clearInterval(meteorInterval); onDone&&onDone(); return; }
+    // 블랙홀 중심에서 사방으로 튀어나온 뒤 바깥으로 날아가 떨어지는 달 메테오
+    const ang = Math.random()*Math.PI*2;
+    const upSpeed = 6+Math.random()*6;
+    const outSpeed = 6+Math.random()*10;
+    const meteor = makeMoonMesh(0.35+Math.random()*0.4, {color:0xf2f6ff, glowColor: Math.random()<0.5?0xc4a3ff:0x8fb6ff, emissive:2.4, withRing:Math.random()<0.3, ringColor:0xff9de8});
+    meteor.position.set(pos.x+(Math.random()-0.5)*3, 3, pos.z+(Math.random()-0.5)*3);
+    scene.add(meteor);
+    const dir = new THREE.Vector3(Math.cos(ang)*outSpeed, upSpeed, Math.sin(ang)*outSpeed);
+    const hitSet = new Set();
+    const mstart = performance.now();
+    (function fly(){
+      const dt=0.016;
+      const t=(performance.now()-mstart)/1000;
+      if(t>1.8){ scene.remove(meteor); finished++; if(finished>=total){ onDone&&onDone(); } return; }
+      dir.y -= 16*dt; // 중력
+      meteor.position.addScaledVector(dir, dt);
+      meteor.rotation.x += 0.3; meteor.rotation.y += 0.25;
+      combatTargets().forEach(m=>{
+        if(!hitSet.has(m) && m.mesh.position.distanceTo(meteor.position)<1.6){
+          hitSet.add(m);
+          damageMonster(m, dmg*0.4, {crit:true});
+          spawnShockRing(m.mesh.position, 0xc4a3ff, 1.8);
+          spawnParticleBurst(m.mesh.position, 0xff9de8, 6, {spread:2, size:0.12, life:0.4});
+        }
+      });
+      requestAnimationFrame(fly);
+    })();
+    fired++;
+    if(fired>=total){ clearInterval(meteorInterval); }
+  }, 35);
+  // 3단계: 최종 궁극 타격 - 필드에 있는 모든 몹에게 거대 데미지 (무조건 사망 처리)
+  setTimeout(()=>{
+    if(!gameStarted) return;
+    triggerMoonExplosion(pos, 30, dmg, {color:0xf2f6ff, glow:0xff9de8, multicolor:true});
+    setTimeout(()=>spawnShockRing(pos, 0xffffff, 40), 200);
+    setTimeout(()=>spawnShockRing(pos, 0xc4a3ff, 50), 400);
+    triggerShake(0.9, 0.8);
+    // 필드 전체 몹 확정 처치 (매우 큰 데미지)
+    combatTargets().forEach(m=>{
+      damageMonster(m, Math.max(m.hp, dmg*3)+99999, {crit:true});
+    });
+    spawnFloatingText(playerGroup.position, '우주가 종언을 맞이했다...', {color:'#ff9de8', size:40, outline:'#2a0020', yOffset:2.5, noJitter:true}, 2.0, 1.2);
+  }, 2400);
+}
+
+/* 화려한 파티클 폭발 효과 - 스킬/공격 이펙트를 풍성하게 만드는 범용 함수 */
+function spawnParticleBurst(pos, color, count=14, opts={}){
+  const spread = opts.spread || 3.2;
+  const size = opts.size || 0.14;
+  const life = opts.life || 0.55;
+  const baseColor = new THREE.Color(color);
+  const hotColor = baseColor.clone().lerp(new THREE.Color(0xffffff), 0.6);
+  for(let i=0;i<count;i++){
+    // 절반은 밝게 빛나는 불꽃 코어색으로 섞어 반짝임과 입체감을 더한다
+    const useHot = Math.random()<0.4;
+    const geo = new THREE.OctahedronGeometry(size*(0.6+Math.random()*0.9), 0);
+    const mat = new THREE.MeshBasicMaterial({color: useHot?hotColor:baseColor, transparent:true, opacity:1, blending:THREE.AdditiveBlending, depthWrite:false});
+    const p = new THREE.Mesh(geo, mat);
+    p.position.copy(pos); p.position.y += 0.5+Math.random()*0.7;
+    scene.add(p);
+    const ang = Math.random()*Math.PI*2;
+    const upSpeed = 2+Math.random()*3.4;
+    const outSpeed = spread*(0.4+Math.random()*0.7);
+    const vel = new THREE.Vector3(Math.cos(ang)*outSpeed, upSpeed, Math.sin(ang)*outSpeed);
+    const spin = new THREE.Vector3((Math.random()-0.5)*8,(Math.random()-0.5)*8,(Math.random()-0.5)*8);
+    const start = performance.now();
+    (function step(){
+      const t = (performance.now()-start)/(life*1000);
+      if(t>=1){ scene.remove(p); p.geometry.dispose(); p.material.dispose(); return; }
+      p.position.addScaledVector(vel, 0.016);
+      vel.y -= 9*0.016;
+      p.rotation.x += spin.x*0.016; p.rotation.y += spin.y*0.016; p.rotation.z += spin.z*0.016;
+      // 속도 방향으로 살짝 늘려 잔상(스트릭) 느낌을 준다
+      p.scale.set(1-t*0.4, 1-t*0.4, (1-t*0.2)*(1+vel.length()*0.02));
+      p.material.opacity = (1-t)*(1-t*0.3);
+      requestAnimationFrame(step);
+    })();
+  }
+}
+
+/* 카메라 흔들림 - 큰 스킬/폭발 타격감 강화 */
+let shakeTime=0, shakeMag=0;
+function triggerShake(mag, dur){
+  shakeMag = Math.max(shakeMag, mag);
+  shakeTime = Math.max(shakeTime, dur);
+}
+
+/* 보스 등장까지 남은 쿨타임을 화면 상단에 표시 */
+function updateBossCooldownUI(){
+  const el = document.getElementById('bossCooldown');
+  if(!el) return;
+  if(fieldBoss || bossRespawnTimer<=0){ el.style.display='none'; return; }
+  el.style.display='block';
+  const s = Math.max(0, Math.ceil(bossRespawnTimer));
+  const m = Math.floor(s/60), sec=s%60;
+  document.getElementById('bossCdText').textContent = m+':'+String(sec).padStart(2,'0');
+}
+
+/* ---------------- 아이템 사용 (E키) ---------------- */
+function doItemUse(){
+  if(!gameStarted || document.getElementById('shop').style.display==='flex' || document.getElementById('statsPanel').style.display==='flex') return;
+
+  if(player.superRebirth && player.hasSuperShopSkill){
+    doSuperShopSkill();
+    return;
+  }
+  if(player.classKey==='warrior' && player.hasWarriorSkill && !player.superRebirth){
+    doWarriorSkill();
+    return;
+  }
+  if(player.classKey==='choi' && player.hasChoiMoonSkill && !player.superRebirth){
+    doChoiMoonSkill();
+    return;
+  }
+  if(player.classKey!=='hyunjiho' || !player.hasEminItem || player.superRebirth) return;
+  if(player.itemCooldownTimer>0) return;
+  player.itemCooldownTimer = player.itemCooldownMax;
+  const toPos = getMouseWorldPos(22) || playerGroup.position.clone().add(new THREE.Vector3(Math.sin(playerGroup.rotation.y)*6,0,Math.cos(playerGroup.rotation.y)*6));
+  spawnFlyingLoveText(playerGroup.position, toPos, '예린아 좋아해!', {color:'#ffe1f0', size:46, outline:'#5a0026'}, ()=>{
+    const dmg = player.atk*player.buffAtkMult*1.8;
+    let hitAny=false;
+    combatTargets().forEach(m=>{
+      if(m.mesh.position.distanceTo(toPos)<=2.2){
+        damageMonster(m, dmg, {crit:true});
+        hitAny=true;
+      }
+    });
+    if(hitAny){
+      spawnShockRing(toPos, 0xff8fc2, 2.6);
+      spawnShockRing(toPos, 0xffffff, 1.4);
+      spawnParticleBurst(toPos, 0xff8fc2, 16, {spread:3.5, size:0.15, life:0.55});
+    }
+  });
+  updateHUD();
+}
+
+/* 전사 상점 스킬 - 회전베기: 제자리에서 크게 회전하며 주변 전체에 피해 */
+function doWarriorSkill(){
+  if(player.warriorSkillCooldownTimer>0) return;
+  player.warriorSkillCooldownTimer = player.warriorSkillCooldownMax;
+  const dmg = player.atk*player.buffAtkMult*2.0;
+  combatTargets().forEach(m=>{
+    if(m.mesh.position.distanceTo(playerGroup.position)<=4.6){
+      damageMonster(m, dmg, {crit:true});
+    }
+  });
+  spawnFloatingText(playerGroup.position, '회전베기!', {color:'#dedede', size:38, yOffset:2.2}, 0.9, 1.8);
+  spawnShockRing(playerGroup.position, 0xdedede, 4.6);
+  spawnShockRing(playerGroup.position, 0xff5555, 3.2);
+  spawnParticleBurst(playerGroup.position, 0xdedede, 24, {spread:4.6, size:0.15, life:0.55});
+  triggerShake(0.16, 0.2);
+  animateSwing();
+  updateHUD();
+}
+
+/* 최종우 상점 스킬 - 달 추락: 하늘에서 "하름"이라 적힌 거대한 달이 떨어져 일대를 초토화 */
+function doChoiMoonSkill(){
+  if(player.choiSkillCooldownTimer>0) return;
+  player.choiSkillCooldownTimer = player.choiSkillCooldownMax;
+  const dmg = player.atk*player.buffAtkMult*2.8;
+  const dropPos = getMouseWorldPos(26) || playerGroup.position.clone().add(new THREE.Vector3(Math.sin(playerGroup.rotation.y)*7,0,Math.cos(playerGroup.rotation.y)*7));
+  spawnFloatingText(playerGroup.position, player.data.shopItemName+'!', {color:'#dfe9ff', size:44, outline:'#2a1450', yOffset:2.8, noJitter:true}, 1.4, 1.8);
+  dropGiantMoon(dropPos, dmg, {radius:3.4, label:'하름', color:0xf2f6ff, glow:0xc4a3ff, explodeR:10, fallDur:1000, startY:48});
+  gainAwaken(18);
+  updateHUD();
+}
+
+/* 슈퍼 환생 후 상점 전용 궁극 스킬(E키) - 클래스별로 완전히 다른 초대형 이펙트 */
+function doSuperShopSkill(){
+  if(player.superShopSkillCooldownTimer>0) return;
+  player.superShopSkillCooldownTimer = player.superShopSkillCooldownMax;
+  const cls = player.classKey;
+  const dmg = player.atk*player.buffAtkMult*3.2;
+  const dropPos = getMouseWorldPos(26) || playerGroup.position.clone().add(new THREE.Vector3(Math.sin(playerGroup.rotation.y)*7,0,Math.cos(playerGroup.rotation.y)*7));
+
+  if(cls==='hyunjiho'){
+    // "예린아 우리 신혼집이야" - 하늘에서 거대한 집이 떨어져 초토화
+    spawnFloatingText(playerGroup.position, player.data.shopItemName+'!', {color:'#ffd0e6', size:44, outline:'#5a0026', yOffset:2.6, noJitter:true}, 1.4, 1.8);
+    dropHouseBomb(dropPos, dmg);
+  } else if(cls==='warrior'){
+    spawnFloatingText(playerGroup.position, player.data.shopItemName+'!', {color:'#ffe08a', size:40, yOffset:2.6}, 1.2, 1.8);
+    summonSpiritSwords(dropPos, dmg);
+  } else if(cls==='mage'){
+    spawnFloatingText(playerGroup.position, player.data.shopItemName+'!', {color:'#aa00ff', size:40, yOffset:2.6}, 1.2, 1.8);
+    dropMeteorStrike(dropPos, dmg);
+  } else if(cls==='fairy'){
+    spawnFloatingText(playerGroup.position, player.data.shopItemName+'!', {color:'#ff4de0', size:40, yOffset:2.6}, 1.2, 1.8);
+    summonUnholySanctum(dropPos, dmg);
+  } else if(cls==='choi'){
+    // [행성 파괴 달] 필드를 덮칠 수 있는 무지막지하게 큰 달이 일대를 초토화시킨다
+    spawnFloatingText(playerGroup.position, player.data.shopItemName+'!', {color:'#c4a3ff', size:48, outline:'#2a0a5a', yOffset:2.8, noJitter:true}, 1.4, 1.8);
+    dropGiantMoon(dropPos, dmg*1.4, {radius:6.5, label:'파괴', color:0xf2f6ff, glow:0xc4a3ff, explodeR:16, fallDur:1200, startY:55, multicolor:true});
+  }
+  updateHUD();
+}
+
+/* "예린아 우리 신혼집이야" - 아주 큰 집이 하늘에서 떨어져 일대를 초토화 */
+function dropHouseBomb(pos, dmg){
+  const house = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({color:0xd8c49a, roughness:0.7});
+  const roofMat = new THREE.MeshStandardMaterial({color:0xb03a2a, roughness:0.6});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(3.2,2.4,3.2), baseMat);
+  body.position.y=1.2;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6,1.8,4), roofMat);
+  roof.rotation.y=Math.PI/4; roof.position.y=3.1;
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.7,1.2,0.1), new THREE.MeshStandardMaterial({color:0x5a3d24}));
+  door.position.set(0,0.6,1.61);
+  house.add(body,roof,door);
+  house.position.set(pos.x,42,pos.z);
+  house.rotation.y = Math.random()*Math.PI;
+  scene.add(house);
+  const start = performance.now();
+  let exploded=false;
+  (function step(){
+    const t=(performance.now()-start)/900;
+    house.position.y = 42*(1-Math.min(1,t))*(1-Math.min(1,t));
+    house.rotation.x += 0.05;
+    if(house.position.y<=0.05 && !exploded){
+      exploded=true;
+      scene.remove(house);
+      triggerExplosion(pos, 11, dmg);
+      spawnParticleBurst(pos, 0xb03a2a, 30, {spread:9, size:0.24, life:1.0});
+      triggerShake(0.6, 0.55);
+      return;
+    }
+    if(!exploded) requestAnimationFrame(step);
+  })();
+}
+
+/* 전사 초월 - 검의 정령들을 소환해 사방을 난도질 */
+function summonSpiritSwords(pos, dmg){
+  const count=10;
+  for(let i=0;i<count;i++){
+    setTimeout(()=>{
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(0.12,1.4,0.12), new THREE.MeshStandardMaterial({color:0xffe08a, emissive:0xff5555, emissiveIntensity:1.2, metalness:0.8}));
+      const ang = Math.random()*Math.PI*2, rad=Math.random()*4.5;
+      sw.position.set(pos.x+Math.cos(ang)*rad, 8+Math.random()*3, pos.z+Math.sin(ang)*rad);
+      sw.rotation.x = Math.PI;
+      scene.add(sw);
+      const target = new THREE.Vector3(sw.position.x, 0, sw.position.z);
+      const st = performance.now();
+      (function step(){
+        const t=(performance.now()-st)/280;
+        if(t>=1){
+          scene.remove(sw);
+          spawnShockRing(target, 0xffe08a, 2.2);
+          spawnParticleBurst(target, 0xffe08a, 10, {spread:2.5, size:0.14, life:0.4});
+          combatTargets().forEach(m=>{ if(m.mesh.position.distanceTo(target)<=2.6) damageMonster(m, dmg*0.45, {crit:true}); });
+          return;
+        }
+        sw.position.y = 8*(1-t)+0.2;
+        requestAnimationFrame(step);
+      })();
+    }, i*70);
+  }
+  triggerShake(0.3, 0.6);
+}
+
+/* 마법사 초월 - 운석을 소환해 불바다로 */
+function dropMeteorStrike(pos, dmg){
+  const meteor = new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10), new THREE.MeshStandardMaterial({color:0x3a1050, emissive:0xaa00ff, emissiveIntensity:1.5}));
+  meteor.position.set(pos.x-14, 26, pos.z-14);
+  scene.add(meteor);
+  const trailInterval = setInterval(()=>{
+    spawnParticleBurst(meteor.position, 0xaa00ff, 4, {spread:1, size:0.12, life:0.4});
+  }, 40);
+  const start=performance.now();
+  (function step(){
+    const t=(performance.now()-start)/650;
+    if(t>=1){
+      clearInterval(trailInterval);
+      scene.remove(meteor);
+      triggerExplosion(pos, 10, dmg);
+      spawnShockRing(pos, 0xaa00ff, 8);
+      triggerShake(0.55, 0.5);
+      return;
+    }
+    meteor.position.lerpVectors(new THREE.Vector3(pos.x-14,26,pos.z-14), new THREE.Vector3(pos.x,0.5,pos.z), t);
+    requestAnimationFrame(step);
+  })();
+}
+
+/* 요정 초월 - 성역을 소환해 지속적으로 적을 불태움 */
+function summonUnholySanctum(pos, dmg){
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.6,4.0,40), new THREE.MeshBasicMaterial({color:0xff4de0, transparent:true, opacity:0.55, side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2; ring.position.copy(pos); ring.position.y=0.06;
+  scene.add(ring);
+  spawnShockRing(pos, 0xff4de0, 4.4);
+  let ticks=0;
+  const tickInterval = setInterval(()=>{
+    ticks++;
+    ring.rotation.z += 0.15;
+    combatTargets().forEach(m=>{
+      if(m.mesh.position.distanceTo(pos)<=4.0) damageMonster(m, dmg*0.32, {crit:false});
+    });
+    spawnParticleBurst(pos, 0xff4de0, 6, {spread:4, size:0.13, life:0.4});
+    if(ticks>=6){
+      clearInterval(tickInterval);
+      scene.remove(ring);
+    }
+  }, 400);
+  player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp*0.08));
+  updateHUD();
+}
+
+/* ---------------- 히든 각성 ---------------- */
+function doAwaken(){
+  if(!gameStarted || document.getElementById('shop').style.display==='flex' || document.getElementById('statsPanel').style.display==='flex') return;
+  if(player.awakenGauge<100 || player.awakenActive) return;
+  player.awakenGauge=0;
+  player.awakenActive=true;
+  player.awakenTimer=8.0;
+  const c = player.data;
+  const sr = player.superRebirth;
+
+  if(player.classKey==='hyunjiho' && sr){
+    // "예린아 내 자동차야" - 벤츠가 나타나 핵폭발급 대폭발을 일으킨다
+    spawnFloatingText(playerGroup.position, c.awakenShout, {color:'#fff1f8', size:60, outline:'#4a0020', yOffset:3.2, noJitter:true}, 1.6, 1.6);
+    spawnBenzNuke(playerGroup.position.clone());
+  }
+  else if(player.classKey==='choi' && sr){
+    // [우주 파괴] 블랙홀을 소환해 그 안의 달 메테오 수십만 개를 떨어뜨려 필드 전체를 멸한다
+    spawnFloatingText(playerGroup.position, c.awakenShout, {color:'#ff9de8', size:60, outline:'#2a0020', yOffset:3.4, noJitter:true}, 2.0, 1.4);
+    const pos = getMouseWorldPos(30) || playerGroup.position.clone();
+    summonBlackHoleAnnihilation(pos, player.atk*4.5);
+  }
+  else if(player.classKey==='choi'){
+    // [행성 파괴] 은하계를 소환해 그 안에서 달이 뿜어져 나와 일대를 초토화
+    spawnFloatingText(playerGroup.position, c.awakenShout, {color:'#c4a3ff', size:56, outline:'#2a0a5a', yOffset:3.2, noJitter:true}, 1.8, 1.6);
+    const pos = getMouseWorldPos(28) || playerGroup.position.clone();
+    summonGalaxy(pos, player.atk*3.5, {duration:2600, moonCount:20, radius:8});
+  }
+  else if(player.classKey==='hyunjiho'){
+    spawnFlyingLoveText(
+      playerGroup.position.clone().add(new THREE.Vector3(0,1,0)),
+      playerGroup.position.clone().add(new THREE.Vector3(0,4.5,0)),
+      c.awakenShout,
+      {color:'#fff1f8', size:70, outline:'#4a0020'},
+      ()=>{
+        triggerExplosion(playerGroup.position, 10, player.atk*6);
+      }
+    );
+  } else {
+    spawnFloatingText(playerGroup.position, c.awakenShout, {color:'#ff9d3d', size: sr?54:46, yOffset:3.0, noJitter:true}, 1.6, 2.2);
+    spawnShockRing(playerGroup.position, sr?player.data.accent:0xff9d3d, sr?10:8);
+    spawnShockRing(playerGroup.position, 0xffe37d, sr?7:5);
+    if(sr) spawnShockRing(playerGroup.position, 0xffffff, 4);
+    spawnParticleBurst(playerGroup.position, sr?player.data.accent:0xff9d3d, sr?46:30, {spread: sr?8:6, size:0.2, life:0.9});
+    triggerShake(sr?0.42:0.3, sr?0.42:0.35);
+    let dmg = player.atk*(sr?6:4);
+    combatTargets().forEach(m=>{
+      if(m.mesh.position.distanceTo(playerGroup.position)<=(sr?9:7)){
+        damageMonster(m,dmg,{crit:true});
+      }
+    });
+    if(player.classKey==='fairy'){
+      player.hp = player.maxHp;
+      spawnFloatingText(playerGroup.position,'FULL HEAL',{color:'#7dffb0',size:30});
+    }
+  }
+  updateHUD();
+}
+
+/* 슈퍼 환생 현지호 궁극기 - "예린아 내 자동차야": 벤츠가 등장해 핵폭발급 대폭발로 일대를 집어삼킨다 */
+function spawnBenzNuke(pos){
+  const car = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({color:0x1a1a1a, metalness:0.85, roughness:0.2});
+  const glassMat = new THREE.MeshStandardMaterial({color:0x88ccff, metalness:0.5, roughness:0.1, transparent:true, opacity:0.7});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8,0.6,3.6), bodyMat); body.position.y=0.6;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.55,1.8), glassMat); cabin.position.set(0,1.05,-0.1);
+  const wheelGeo = new THREE.CylinderGeometry(0.34,0.34,0.3,14);
+  const wheelMat = new THREE.MeshStandardMaterial({color:0x0a0a0a});
+  const wheels=[];
+  [[-0.85,1.2],[0.85,1.2],[-0.85,-1.2],[0.85,-1.2]].forEach(p=>{
+    const w = new THREE.Mesh(wheelGeo, wheelMat); w.rotation.z=Math.PI/2; w.position.set(p[0],0.34,p[1]); car.add(w); wheels.push(w);
+  });
+  const emblem = new THREE.Mesh(new THREE.TorusGeometry(0.16,0.03,8,16), new THREE.MeshStandardMaterial({color:0xdedede, metalness:1, emissive:0x666666}));
+  emblem.position.set(0,0.75,1.82);
+  car.add(body,cabin,emblem);
+  car.position.set(pos.x, 0.3, pos.z-30);
+  car.rotation.y = 0;
+  scene.add(car);
+  const start = performance.now();
+  (function drive(){
+    const t = (performance.now()-start)/900;
+    car.position.z = pos.z-30 + 30*Math.min(1,t);
+    wheels.forEach(w=>w.rotation.x -= 0.6);
+    if(t>=1){
+      scene.remove(car);
+      triggerNuclearExplosion(pos, player.atk*9);
+      return;
+    }
+    requestAnimationFrame(drive);
+  })();
+}
+
+/* 핵폭발급 초대형 폭발 이펙트 - 버섯구름 + 다중 충격파 + 강한 화면 흔들림 */
+function triggerNuclearExplosion(pos, dmg){
+  triggerExplosion(pos, 13, dmg);
+  // 버섯구름 기둥
+  const stemMat = new THREE.MeshBasicMaterial({color:0xffb060, transparent:true, opacity:0.75});
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(1.6,2.6,1,12), stemMat);
+  stem.position.copy(pos); stem.position.y=0.5;
+  scene.add(stem);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.2,16,12), new THREE.MeshBasicMaterial({color:0xffe37d, transparent:true, opacity:0.85}));
+  cap.position.copy(pos); cap.position.y=1;
+  scene.add(cap);
+  setTimeout(()=>spawnShockRing(pos, 0xffffff, 14), 260);
+  setTimeout(()=>spawnShockRing(pos, 0xff6fae, 16), 420);
+  spawnParticleBurst(pos, 0xff6fae, 50, {spread:12, size:0.26, life:1.3});
+  spawnParticleBurst(pos, 0xffe37d, 40, {spread:9, size:0.22, life:1.1});
+  triggerShake(0.85, 0.75);
+  const start = performance.now();
+  (function step(){
+    const t = (performance.now()-start)/1500;
+    if(t>=1){ scene.remove(stem); scene.remove(cap); return; }
+    const h = 1+t*14;
+    stem.scale.set(1+t*1.5,h,1+t*1.5);
+    stem.position.y = h*0.5;
+    cap.position.y = h+0.6;
+    cap.scale.setScalar(1+t*4.5);
+    stem.material.opacity = 0.75*(1-t);
+    cap.material.opacity = 0.85*(1-t);
+    requestAnimationFrame(step);
+  })();
+}
+
+/* 현지호 궁극기 - "예린아 사랑해" 대폭발. 여러 겹의 구체/링/파티클과 화면 흔들림으로 임팩트를 극대화 */
+function triggerExplosion(pos, maxR, dmg){
+  const outer = new THREE.Mesh(new THREE.SphereGeometry(0.4,18,16), new THREE.MeshBasicMaterial({color:0xff6fae, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false}));
+  outer.position.copy(pos); outer.position.y=1.4;
+  scene.add(outer);
+  const mid = outer.clone();
+  mid.material = new THREE.MeshBasicMaterial({color:0xff2a6e, transparent:true, opacity:0.75, blending:THREE.AdditiveBlending, depthWrite:false});
+  mid.scale.set(0.8,0.8,0.8);
+  scene.add(mid);
+  const inner = outer.clone();
+  inner.material = new THREE.MeshBasicMaterial({color:0xffe37d, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false});
+  inner.scale.set(0.5,0.5,0.5);
+  scene.add(inner);
+
+  // 지면을 따라 퍼지는 충격파 링 3겹
+  spawnShockRing(pos, 0xffe37d, maxR*0.7);
+  setTimeout(()=>spawnShockRing(pos, 0xff6fae, maxR), 90);
+  setTimeout(()=>spawnShockRing(pos, 0xffffff, maxR*0.5), 180);
+  spawnParticleBurst(pos, 0xffe37d, 36, {spread:maxR*1.1, size:0.22, life:1.0});
+  spawnParticleBurst(pos, 0xff6fae, 26, {spread:maxR*0.8, size:0.18, life:0.85});
+  triggerShake(0.55, 0.5);
+
+  let dealt=false;
+  const start=performance.now();
+  function step(){
+    const t=(performance.now()-start)/1000;
+    if(t>=1){ scene.remove(outer); scene.remove(mid); scene.remove(inner); return; }
+    const s = 0.4+maxR*Math.min(1,t*1.7);
+    outer.scale.set(s,s,s);
+    mid.scale.set(s*0.8,s*0.8,s*0.8);
+    inner.scale.set(s*0.5,s*0.5,s*0.5);
+    outer.material.opacity = 0.85*(1-t);
+    mid.material.opacity = 0.75*(1-t);
+    inner.material.opacity = 0.95*(1-t);
+    if(!dealt && t>0.1){
+      dealt=true;
+      combatTargets().forEach(m=>{
+        if(m.mesh.position.distanceTo(pos)<=maxR){
+          damageMonster(m, dmg, {crit:true});
+        }
+      });
+    }
+    requestAnimationFrame(step);
+  }
+  step();
+}
+
+/* ---------------- 스탯 시스템 ---------------- */
+const STAT_INFO = {
+  str:{ name:'힘 (STR)', icon:'💪', desc:'포인트당 공격력 +2', key:'str' },
+  def_stat:{ name:'체력 (DEF)', ico:'🛡️', icon:'🛡️', desc:'포인트당 방어력 +3 (피해 감소)', key:'def_stat' },
+  agi:{ name:'민첩 (AGI)', icon:'🏃', desc:'포인트당 이동속도 소폭 증가', key:'agi' },
+};
+
+function allocateStat(key){
+  if(player.statPoints<=0) return;
+  player.statPoints--;
+  if(key==='str'){ player.str++; }
+  else if(key==='def_stat'){ player.def_stat++; }
+  else if(key==='agi'){ player.agi++; }
+  recalcDerivedStats();
+  buildStatsPanel();
+  updateHUD();
+}
+
+function buildStatsPanel(){
+  const wrap = document.getElementById('statsRows');
+  wrap.innerHTML='';
+  Object.values(STAT_INFO).forEach(s=>{
+    const div = document.createElement('div');
+    div.className='statRow';
+    div.innerHTML = `
+      <div class="sicon">${s.icon}</div>
+      <div class="sinfo"><div class="sname">${s.name}</div><div class="sdesc">${s.desc}</div></div>
+      <div class="sval">${player[s.key]}</div>
+    `;
+    const btn = document.createElement('button');
+    btn.className='statPlus';
+    btn.textContent='+';
+    btn.disabled = player.statPoints<=0;
+    btn.onclick = ()=>allocateStat(s.key);
+    div.appendChild(btn);
+    wrap.appendChild(div);
+  });
+  document.getElementById('statsRemainText').textContent = player.statPoints;
+}
+
+function toggleStats(){
+  const el = document.getElementById('statsPanel');
+  if(el.style.display==='flex'){ closeStats(); }
+  else {
+    if(document.pointerLockElement) document.exitPointerLock();
+    buildStatsPanel(); el.style.display='flex';
+  }
+}
+function closeStats(){ document.getElementById('statsPanel').style.display='none'; }
+document.getElementById('closeStats').onclick=closeStats;
+
+/* ---------------- 상점 ---------------- */
+const genericItems = [
+  {id:'potion', name:'체력 물약(소)', icon:'🧪', desc:'HP를 즉시 40 회복한다', baseCost:20, type:'potion', heal:40},
+  {id:'potionBig', name:'체력 물약(대)', icon:'🍶', desc:'HP를 즉시 100 회복한다', baseCost:55, type:'potion', heal:100},
+  {id:'armor', name:'가죽 갑옷', ico:'🥋', icon:'🥋', desc:'구매할 때마다 방어력이 영구적으로 증가한다', baseCost:70, type:'armor', defGain:4},
+  {id:'feather', name:'신속의 깃털', icon:'🪶', desc:'구매할 때마다 이동속도가 영구적으로 증가한다', baseCost:65, type:'agi', speedGain:0.25},
+  {id:'elixir', name:'투지의 비약', icon:'🧉', desc:'8초간 공격력이 크게 증가한다', baseCost:35, type:'buff'},
+  {id:'damage', name:'힘의 돌', icon:'💥', desc:'구매할 때마다 공격력이 영구적으로 증가한다', baseCost:150, type:'damage', dmgGain:4},
+  {id:'revive', name:'부활의 부적', icon:'🕊️', desc:'사망 시 1회, 체력 50%로 자동 부활한다 (1개만 보유 가능) - 매우 고가의 귀중품', baseCost:12000, type:'revive'},
+];
+
+function itemCostFor(baseCost, count){
+  return Math.round(baseCost*(1+count*0.65));
+}
+
+function buildShop(){
+  const wrap = document.getElementById('shopItems');
+  wrap.innerHTML='';
+  const c = player.data;
+  const cls = player.classKey;
+  const isEmin = cls==='hyunjiho' && !player.superRebirth;
+  const isWarriorSkill = cls==='warrior' && !player.superRebirth;
+  const isChoiMoonSkill = cls==='choi' && !player.superRebirth;
+
+  // ---- 클래스 전용 아이템 ----
+  if(player.superRebirth){
+    // 슈퍼 환생 후에는 전용 상점 스킬(E키)을 별도로 판매한다 (1회 구매, 이후 재강화로 위력 증가)
+    const cost = itemCostFor(1800, player.weaponLevel);
+    const div = document.createElement('div');
+    div.className='shopItem';
+    div.innerHTML = `
+      <div class="icon">${c.shopItemIcon}</div>
+      <div class="info">
+        <div class="name">${c.shopItemName} ${player.hasSuperShopSkill?'(보유 중 - 강화 가능)':''}</div>
+        <div class="desc">${c.shopItemDesc}</div>
+        <div class="lvl">${player.hasSuperShopSkill? '추가 강화: 위력 증가' : '구매 시 E키로 사용 가능'}</div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.className='buyBtn';
+    btn.textContent = cost+' G';
+    btn.disabled = player.gold<cost;
+    btn.onclick=()=>{
+      if(player.gold<cost) return;
+      player.gold -= cost;
+      player.weaponLevel++;
+      player.hasSuperShopSkill = true;
+      document.getElementById('slotItem').style.display='flex';
+      document.getElementById('itemNameText').textContent = c.shopItemName;
+      player.shopAtkBonus += Math.round(player.data.baseAtk*0.14);
+      recalcDerivedStats();
+      spawnFloatingText(playerGroup.position, c.shopItemName+' 강화!', {color:'#e8c15a', size:28});
+      buildShop(); updateHUD();
+    };
+    div.appendChild(btn);
+    wrap.appendChild(div);
+  } else if(isWarriorSkill){
+    // 전사는 더 이상 단순 칼(스탯 아이템)이 아니라, 실제 사용 가능한 스킬을 구매한다
+    const cost = itemCostFor(220, player.weaponLevel);
+    const div = document.createElement('div');
+    div.className='shopItem';
+    div.innerHTML = `
+      <div class="icon">🌀</div>
+      <div class="info">
+        <div class="name">회전베기 ${player.hasWarriorSkill?'(보유 중 - 강화 가능)':''}</div>
+        <div class="desc">제자리에서 크게 회전 베기를 하여 주변 모든 적에게 피해를 준다 (E키)</div>
+        <div class="lvl">${player.hasWarriorSkill? '추가 강화: 위력 증가' : '구매 시 E키로 사용 가능'}</div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.className='buyBtn';
+    btn.textContent = cost+' G';
+    btn.disabled = player.gold<cost;
+    btn.onclick=()=>{
+      if(player.gold<cost) return;
+      player.gold -= cost;
+      player.weaponLevel++;
+      player.hasWarriorSkill = true;
+      document.getElementById('slotItem').style.display='flex';
+      document.getElementById('itemNameText').textContent='회전베기';
+      player.shopAtkBonus += Math.round(player.data.baseAtk*0.1);
+      recalcDerivedStats();
+      spawnFloatingText(playerGroup.position, '회전베기 강화!', {color:'#e8c15a', size:28});
+      buildShop(); updateHUD();
+    };
+    div.appendChild(btn);
+    wrap.appendChild(div);
+  } else if(isChoiMoonSkill){
+    // 최종우는 낙석 주의(기본기)와 별개로 "달 추락" 액티브 스킬을 상점에서 구매한다
+    const cost = itemCostFor(220, player.weaponLevel);
+    const div = document.createElement('div');
+    div.className='shopItem';
+    div.innerHTML = `
+      <div class="icon">🌕</div>
+      <div class="info">
+        <div class="name">달 추락 ${player.hasChoiMoonSkill?'(보유 중 - 강화 가능)':''}</div>
+        <div class="desc">하늘에서 "하름"이라 적힌 거대한 달이 떨어져 일대를 초토화시킨다 (E키)</div>
+        <div class="lvl">${player.hasChoiMoonSkill? '추가 강화: 위력 증가' : '구매 시 E키로 사용 가능'}</div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.className='buyBtn';
+    btn.textContent = cost+' G';
+    btn.disabled = player.gold<cost;
+    btn.onclick=()=>{
+      if(player.gold<cost) return;
+      player.gold -= cost;
+      player.weaponLevel++;
+      player.hasChoiMoonSkill = true;
+      document.getElementById('slotItem').style.display='flex';
+      document.getElementById('itemNameText').textContent='달 추락';
+      player.shopAtkBonus += Math.round(player.data.baseAtk*0.1);
+      recalcDerivedStats();
+      spawnFloatingText(playerGroup.position, '달 추락 강화!', {color:'#e8c15a', size:28});
+      buildShop(); updateHUD();
+    };
+    div.appendChild(btn);
+    wrap.appendChild(div);
+  } else {
+    const classCost = itemCostFor(90, player.weaponLevel);
+    const classDiv = document.createElement('div');
+    classDiv.className='shopItem';
+    classDiv.innerHTML = `
+      <div class="icon">${c.shopItemIcon}</div>
+      <div class="info">
+        <div class="name">${c.shopItemName} ${isEmin? (player.hasEminItem?'(보유 중 - 강화 가능)':'') : ('Lv.'+player.weaponLevel)}</div>
+        <div class="desc">${c.shopItemDesc}</div>
+        <div class="lvl">${isEmin ? (player.hasEminItem? '추가 강화: 공격력 소폭 증가' : '구매 시 E키로 사용 가능') : '구매 시 공격력 +'+Math.round(player.data.baseAtk*0.18)+''}</div>
+      </div>
+    `;
+    const buyBtn = document.createElement('button');
+    buyBtn.className='buyBtn';
+    buyBtn.textContent = classCost+' G';
+    buyBtn.disabled = player.gold<classCost;
+    buyBtn.onclick = ()=>{
+      if(player.gold<classCost) return;
+      player.gold -= classCost;
+      player.weaponLevel++;
+      if(isEmin){
+        player.hasEminItem = true;
+        document.getElementById('slotItem').style.display='flex';
+        document.getElementById('itemNameText').textContent='이예린';
+      }
+      player.shopAtkBonus += Math.round(player.data.baseAtk*0.18);
+      recalcDerivedStats();
+      if(cls==='fairy'){
+        player.skillCooldownMax = Math.max(1.2, player.data.skillCooldown - player.weaponLevel*0.35);
+      }
+      spawnFloatingText(playerGroup.position, c.shopItemName+' 강화!', {color:'#e8c15a', size:28});
+      buildShop(); updateHUD();
+    };
+    classDiv.appendChild(buyBtn);
+    wrap.appendChild(classDiv);
+  }
+
+  // 공용 아이템 (물약/방어구/신속/버프/부활 등 다양한 종류)
+  genericItems.forEach(it=>{
+    let count = 0;
+    if(it.type==='armor') count = player.armorLevel;
+    if(it.type==='agi') count = player.agiItemLevel||0;
+    if(it.type==='damage') count = player.damageLevel||0;
+    const cost = (it.type==='armor'||it.type==='agi'||it.type==='damage') ? itemCostFor(it.baseCost, count) : it.baseCost;
+    const alreadyHasRevive = it.type==='revive' && player.hasRevive;
+
+    const div = document.createElement('div');
+    div.className='shopItem';
+    div.innerHTML = `
+      <div class="icon">${it.icon}</div>
+      <div class="info">
+        <div class="name">${it.name}${it.type==='armor'?(' (방어력 +'+ (player.armorLevel*it.defGain) +')'):''}${it.type==='agi'?(' (Lv.'+count+')'):''}${it.type==='damage'?(' (공격력 +'+(count*it.dmgGain)+')'):''}</div>
+        <div class="desc">${it.desc}</div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.className='buyBtn';
+    btn.textContent = alreadyHasRevive ? '보유 중' : (cost+' G');
+    btn.disabled = alreadyHasRevive || player.gold<cost;
+    btn.onclick=()=>{
+      if(alreadyHasRevive || player.gold<cost) return;
+      player.gold-=cost;
+      if(it.type==='potion'){
+        player.hp = Math.min(player.maxHp, player.hp+it.heal);
+        spawnFloatingText(playerGroup.position,'+'+it.heal+' HP',{color:'#7dffb0',size:28});
+      } else if(it.type==='armor'){
+        player.armorLevel++;
+        recalcDerivedStats();
+        spawnFloatingText(playerGroup.position,'방어력 +'+it.defGain,{color:'#8fd6ff',size:28});
+      } else if(it.type==='agi'){
+        player.agiItemLevel = (player.agiItemLevel||0)+1;
+        recalcDerivedStats();
+        spawnFloatingText(playerGroup.position,'이동속도 증가!',{color:'#7dffb0',size:28});
+      } else if(it.type==='buff'){
+        player.buffAtkMult = Math.max(player.buffAtkMult, 1.6);
+        player.buffAtkTimer = 8.0;
+        spawnFloatingText(playerGroup.position,'공격력 상승!',{color:'#ffce54',size:28});
+      } else if(it.type==='damage'){
+        player.damageLevel = (player.damageLevel||0)+1;
+        recalcDerivedStats();
+        spawnFloatingText(playerGroup.position,'공격력 +'+it.dmgGain+'!',{color:'#ff6a4a',size:28});
+      } else if(it.type==='revive'){
+        player.hasRevive = true;
+        spawnFloatingText(playerGroup.position,'부활의 부적 획득!',{color:'#ffd75a',size:28});
+      }
+      buildShop(); updateHUD();
+    };
+    div.appendChild(btn);
+    wrap.appendChild(div);
+  });
+
+  // ---- 슈퍼 환생 ----
+  buildSuperRebirthShopItem(wrap);
+
+  document.getElementById('shopGold').textContent = player.gold;
+}
+
+/* ---------------- 슈퍼 환생 ---------------- */
+function superRebirthCost(){
+  return Math.round(50000 * Math.pow(1.8, player.superRebirthCount));
+}
+
+function buildSuperRebirthShopItem(wrap){
+  const cost = superRebirthCost();
+  const div = document.createElement('div');
+  div.className='shopItem';
+  div.style.border='1px solid #ff9d3d';
+  div.style.background='linear-gradient(135deg,#2b1a45,#3a1030)';
+  const nextData = SUPER_DATA[player.classKey];
+  div.innerHTML = `
+    <div class="icon" style="background:#ff9d3d33;">✨</div>
+    <div class="info">
+      <div class="name" style="color:#ff9d3d;">슈퍼 환생${player.superRebirth?(' (다시 환생, '+player.superRebirthCount+'회 완료)'):''}</div>
+      <div class="desc">엄청난 골드를 소모하여 완전히 새로운 초월자로 다시 태어난다. 레벨이 1로 초기화되고, 외형과 스킬이 전부 "${nextData.name}"(으)로 바뀐다.</div>
+    </div>
+  `;
+  const btn = document.createElement('button');
+  btn.className='buyBtn';
+  btn.style.background='linear-gradient(180deg,#ffb86a,#ff9d3d)';
+  btn.textContent = cost.toLocaleString()+' G';
+  btn.disabled = player.gold<cost;
+  btn.onclick=()=>{
+    if(player.gold<cost) return;
+    if(!confirm(`${cost.toLocaleString()} G를 소모하여 슈퍼 환생하시겠습니까?\n레벨이 1로 초기화되고 외형/스킬이 "${nextData.name}"(으)로 바뀝니다.`)) return;
+    player.gold -= cost;
+    doSuperRebirth();
+    closeShop();
+  };
+  div.appendChild(btn);
+  wrap.appendChild(div);
+}
+
+function doSuperRebirth(){
+  const classKey = player.classKey;
+  const sd = SUPER_DATA[classKey];
+  player.superRebirth = true;
+  player.superRebirthCount++;
+  // 레벨 초기화
+  player.level=1; player.exp=0; player.expToNext=60;
+  player.levelHpBonus=0; player.levelAtkBonus=0;
+  player.statPoints=0; player.str=0; player.def_stat=0; player.agi=0;
+  // 기존 스킬 아이템은 초월 스킬로 대체된다
+  player.hasEminItem=false; player.hasWarriorSkill=false; player.hasSuperShopSkill=false;
+  player.hasChoiMoonSkill=false; player.choiSkillCooldownTimer=0;
+  player.weaponLevel=0;
+  player.itemCooldownTimer=0; player.skillCooldownTimer=0; player.awakenGauge=0; player.awakenActive=false;
+  // 외형/스킬 데이터 교체
+  player.data = Object.assign({}, CLASS_DATA[classKey], sd);
+  player.skillCooldownMax = player.data.skillCooldown || player.skillCooldownMax;
+  recalcDerivedStats();
+  player.hp = player.maxHp;
+
+  // ---- 초월 환생 시 처음 맵(첫 사냥터)으로 귀환 ----
+  player.fieldIndex = 0;
+  const field0 = FIELD_DATA[0];
+  scene.background = new THREE.Color(field0.fog);
+  scene.fog = new THREE.Fog(field0.fog, field0.fogNear, field0.fogFar);
+  scene.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.type==='PlaneGeometry' && o.material && o.material.color && o.parent===scene){ o.material.color.set(field0.ground); } });
+  monsters.forEach(m=>scene.remove(m.mesh));
+  monsters = [];
+  fieldBoss = null;
+  bossRespawnTimer = 20;
+  document.getElementById('bossBar').style.display='none';
+  updateBossCooldownUI();
+  fieldUnlocked = false;
+  fieldBannerShown = false;
+  document.getElementById('guideArrow').classList.remove('show');
+  document.getElementById('fieldNameText').textContent = field0.name;
+
+  // 외형 재생성 (첫 맵 시작 지점으로 이동)
+  const prevRot = playerGroup.rotation.y;
+  scene.remove(playerGroup);
+  playerGroup = createPlayerMesh(classKey, player.data.color);
+  playerGroup.position.set(0,0,0);
+  playerGroup.rotation.y = prevRot;
+  scene.add(playerGroup);
+  attachLocalOverheadUI();
+  buildGate();
+  setGateLocked(true);
+  checkFieldUnlock();
+
+  // 초월 오라 링 부착
+  const auraGeo = new THREE.RingGeometry(0.9,1.15,32);
+  const auraMat = new THREE.MeshBasicMaterial({color:player.data.accent, transparent:true, opacity:0.6, side:THREE.DoubleSide});
+  const aura = new THREE.Mesh(auraGeo, auraMat);
+  aura.rotation.x=-Math.PI/2; aura.position.y=0.08;
+  playerGroup.add(aura);
+  playerGroup.userData.rebirthAura = aura;
+
+  document.getElementById('classNameText').textContent = player.data.name;
+  document.getElementById('skillNameText').textContent = player.data.skillName;
+  document.getElementById('awakenLabel').textContent = player.data.awakenName+' 게이지';
+  document.getElementById('slotItem').style.display='none';
+
+  showFieldBanner(`✨ 초월 환생: ${field0.name}(으)로 귀환!`, '처음 사냥터에서 새로운 힘으로 다시 시작합니다');
+  spawnFloatingText(playerGroup.position, '✨ 슈퍼 환생! '+player.data.name+' ✨', {color:'#ff9d3d', size:44, outline:'#3a1400', yOffset:3.0, noJitter:true}, 2.2, 1.6);
+  spawnShockRing(playerGroup.position, 0xff9d3d, 9);
+  spawnShockRing(playerGroup.position, 0xffe37d, 6);
+  spawnParticleBurst(playerGroup.position, 0xff9d3d, 40, {spread:7, size:0.2, life:1.0});
+  triggerShake(0.4, 0.4);
+  updateHUD();
+}
+
+function toggleShop(){
+  const el = document.getElementById('shop');
+  if(el.style.display==='flex'){ closeShop(); }
+  else {
+    if(document.pointerLockElement) document.exitPointerLock();
+    buildShop(); el.style.display='flex';
+  }
+}
+function closeShop(){ document.getElementById('shop').style.display='none'; }
+document.getElementById('closeShop').onclick=closeShop;
+
+/* ---------------- 데미지 처리 / 사망 ---------------- */
+function damagePlayer(dmg){
+  if(player.invulnerable) return;
+  const totalDef = player.def;
+  const reduced = dmg * (100/(100+totalDef*4));
+  player.hp -= reduced;
+  spawnFloatingText(playerGroup.position, '-'+Math.round(reduced), {color:'#ff5566', size:36}, 0.8);
+  flashScreenRed();
+  if(player.hp<=0){
+    if(player.hasRevive){
+      player.hasRevive = false;
+      player.hp = Math.round(player.maxHp*0.5);
+      document.getElementById('slotItem').style.display = player.hasEminItem ? 'flex' : 'none';
+      spawnFloatingText(playerGroup.position, '부활의 부적 발동!', {color:'#ffd75a', size:34, outline:'#3a2000'}, 1.6);
+      spawnShockRing(playerGroup.position, 0xffd75a, 5);
+    } else {
+      player.hp=0;
+      onPlayerDeath();
+    }
+  }
+  updateHUD();
+}
+
+function flashScreenRed(){
+  const layer = document.getElementById('dmgLayer');
+  layer.style.transition='none';
+  layer.style.background='rgba(255,0,40,0.25)';
+  requestAnimationFrame(()=>{
+    layer.style.transition='background .35s ease';
+    layer.style.background='rgba(255,0,40,0)';
+  });
+}
+
+function onPlayerDeath(){
+  gameStarted=false;
+  document.getElementById('deadScreen').style.display='flex';
+  const lostGold = Math.round(player.gold*0.3);
+  player.gold -= lostGold;
+  document.getElementById('deadDesc').textContent = `골드 ${lostGold} 를 잃었습니다. 레벨이 1로 초기화됩니다.`;
+}
+document.getElementById('respawnBtn').onclick = ()=>{
+  document.getElementById('deadScreen').style.display='none';
+  // 사망 페널티: 레벨/경험치/스탯 포인트를 전부 초기화한다 (상점에서 산 장비/스킬은 유지)
+  player.level=1; player.exp=0; player.expToNext=60;
+  player.levelHpBonus=0; player.levelAtkBonus=0;
+  player.statPoints=0; player.str=0; player.def_stat=0; player.agi=0;
+  recalcDerivedStats();
+  player.hp = player.maxHp;
+  playerGroup.position.set(0,0,0);
+  monsters.forEach(m=>scene.remove(m.mesh));
+  monsters=[];
+  fieldBoss = null;
+  bossRespawnTimer = 30;
+  document.getElementById('bossBar').style.display='none';
+  gameStarted=true;
+  updateHUD();
+  updateBossCooldownUI();
+};
+
+/* ---------------- 게임 저장 / 불러오기 ---------------- */
+const SAVE_KEY = 'pigRpgSave_v1';
+function saveGame(){
+  if(!player.classKey) return;
+  const data = {
+    classKey: player.classKey,
+    name: player.name,
+    level: player.level, exp: player.exp, expToNext: player.expToNext,
+    gold: player.gold,
+    levelHpBonus: player.levelHpBonus, levelAtkBonus: player.levelAtkBonus, shopAtkBonus: player.shopAtkBonus,
+    statPoints: player.statPoints, str: player.str, def_stat: player.def_stat, agi: player.agi,
+    weaponLevel: player.weaponLevel, armorLevel: player.armorLevel, agiItemLevel: player.agiItemLevel,
+    hasEminItem: player.hasEminItem, hasRevive: player.hasRevive, hasWarriorSkill: player.hasWarriorSkill,
+    hasChoiMoonSkill: player.hasChoiMoonSkill,
+    hasSuperShopSkill: player.hasSuperShopSkill,
+    fieldIndex: player.fieldIndex,
+    superRebirth: player.superRebirth, superRebirthCount: player.superRebirthCount,
+    damageLevel: player.damageLevel,
+  };
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    showSaveToast();
+  }catch(e){ console.warn('저장 실패', e); }
+}
+function loadSavedGame(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return null;
+    return JSON.parse(raw);
+  }catch(e){ return null; }
+}
+function showSaveToast(){
+  const t = document.getElementById('saveToast');
+  t.classList.add('show');
+  clearTimeout(t._hideTimer);
+  t._hideTimer = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+document.getElementById('continueBtn').onclick = ()=>{
+  const saved = loadSavedGame();
+  if(!saved || !saved.classKey) return;
+  startGame(saved.classKey, saved);
+};
+
+/* ==================================================================================
+   필드(사냥터) 이동 시스템
+   ================================================================================== */
+function buildGate(){
+  if(gateGroup){ scene.remove(gateGroup); }
+  gateGroup = new THREE.Group();
+  const pillarMat = new THREE.MeshStandardMaterial({color:0x2a2438, roughness:0.6});
+  const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.6,7,10), pillarMat); pL.position.set(-4.2,3.5,0);
+  const pR = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.6,7,10), pillarMat); pR.position.set(4.2,3.5,0);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(9.2,1,1.1), pillarMat); top.position.set(0,7.2,0);
+  const glowMat = new THREE.MeshStandardMaterial({color:0x555555, emissive:0x333333, emissiveIntensity:0.4, transparent:true, opacity:0.85, side:THREE.DoubleSide});
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(8,6.6), glowMat);
+  veil.position.set(0,3.6,0);
+  gateGroup.add(pL,pR,top,veil);
+  gateGroup.userData.veil = veil;
+  gateGroup.position.set(0,0,GATE_LOCAL_Z);
+  scene.add(gateGroup);
+}
+
+function setGateLocked(locked){
+  fieldUnlocked = !locked;
+  const veil = gateGroup.userData.veil;
+  if(locked){
+    veil.material.color.set(0x555555); veil.material.emissive.set(0x222222); veil.material.emissiveIntensity=0.3;
+  } else {
+    veil.material.color.set(0xffce54); veil.material.emissive.set(0xffaa20); veil.material.emissiveIntensity=1.0;
+  }
+}
+
+function checkFieldUnlock(){
+  const next = FIELD_DATA[player.fieldIndex+1];
+  if(!next || fieldUnlocked) return;
+  if(player.level >= next.minLevel){
+    setGateLocked(false);
+    if(!fieldBannerShown){
+      fieldBannerShown = true;
+      showFieldBanner(`Lv.${next.minLevel} 이상이 되어 다음 사냥터로 갈 수 있습니다!`, `${next.name}(으)로 향하는 문이 열렸습니다 — 화살표를 따라가세요`);
+    }
+    document.getElementById('guideArrow').classList.add('show');
+    document.getElementById('guideArrowLabel').textContent = next.name+'(으)로';
+  }
+}
+
+function showFieldBanner(t1,t2){
+  const b = document.getElementById('fieldBanner');
+  document.getElementById('fieldBannerT1').textContent = t1;
+  document.getElementById('fieldBannerT2').textContent = t2;
+  b.classList.add('show');
+  setTimeout(()=>{ b.classList.remove('show'); }, 4200);
+}
+
+function advanceField(){
+  player.fieldIndex++;
+  const field = FIELD_DATA[player.fieldIndex];
+  scene.background = new THREE.Color(field.fog);
+  scene.fog = new THREE.Fog(field.fog, field.fogNear, field.fogFar);
+  scene.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.type==='PlaneGeometry' && o.material && o.material.color && o.parent===scene){ o.material.color.set(field.ground); } });
+  monsters.forEach(m=>scene.remove(m.mesh));
+  monsters = [];
+  fieldBoss = null;
+  bossRespawnTimer = 20;
+  document.getElementById('bossBar').style.display='none';
+  updateBossCooldownUI();
+  playerGroup.position.set(0,0,-30);
+  fieldUnlocked = false;
+  fieldBannerShown = false;
+  document.getElementById('guideArrow').classList.remove('show');
+  buildGate();
+  setGateLocked(true);
+  document.getElementById('fieldNameText').textContent = field.name;
+  showFieldBanner(`${field.name} 도착!`, '새로운 몬스터들이 서식하고 있습니다');
+  updateHUD();
+}
+
+function updateFieldGuide(dt){
+  if(!gameStarted || !gateGroup) return;
+  // 게이트 통과 체크
+  if(fieldUnlocked && player.fieldIndex < FIELD_DATA.length-1){
+    const d = playerGroup.position.distanceTo(gateGroup.position);
+    if(d < 4.5){ advanceField(); return; }
+  }
+  // 안내 화살표 갱신 (플레이어 기준, 카메라 회전각을 반영한 화면상 회전)
+  const arrowEl = document.getElementById('guideArrow');
+  if(!arrowEl.classList.contains('show')) return;
+  const toGate = new THREE.Vector3().subVectors(gateGroup.position, playerGroup.position);
+  toGate.y = 0;
+  const worldAngle = Math.atan2(toGate.x, toGate.z);
+  // 카메라가 바라보는 방향(화면상 '위쪽')을 기준으로 화살표 회전 보정
+  const screenAngle = camAngle - worldAngle + Math.PI;
+  arrowEl.style.transform = `translate(-50%,-50%) rotate(${screenAngle}rad)`;
+}
+
+/* ---------------- HUD 갱신 ---------------- */
+function updateHUD(){
+  if(playerGroup && playerGroup.userData.overheadUI){
+    updateOverheadHp(playerGroup.userData.overheadUI, player.hp, player.maxHp);
+  }
+  document.getElementById('lvText').textContent = 'Lv.'+player.level;
+  document.getElementById('hpText').textContent = Math.max(0,Math.round(player.hp))+'/'+player.maxHp;
+  document.getElementById('hpFill').style.width = Math.max(0,player.hp/player.maxHp*100)+'%';
+  document.getElementById('expText').textContent = Math.round(player.exp)+'/'+player.expToNext;
+  document.getElementById('expFill').style.width = (player.exp/player.expToNext*100)+'%';
+  document.getElementById('awakenText').textContent = Math.round(player.awakenGauge)+'%';
+  document.getElementById('awakenFill').style.width = player.awakenGauge+'%';
+  document.getElementById('goldText').textContent = player.gold;
+
+  const slotAwaken = document.getElementById('slotAwaken');
+  slotAwaken.classList.toggle('awakenReady', player.awakenGauge>=100 && !player.awakenActive);
+
+  const slotSkill = document.getElementById('slotSkill');
+  slotSkill.classList.toggle('ready', player.skillCooldownTimer<=0);
+  let cdEl = slotSkill.querySelector('.cd');
+  if(player.skillCooldownTimer>0){
+    if(!cdEl){ cdEl=document.createElement('div'); cdEl.className='cd'; slotSkill.appendChild(cdEl); }
+    cdEl.textContent = Math.ceil(player.skillCooldownTimer);
+  } else if(cdEl){ cdEl.remove(); }
+
+  if(player.hasEminItem || player.hasWarriorSkill || player.hasChoiMoonSkill || player.hasSuperShopSkill){
+    const slotItem = document.getElementById('slotItem');
+    const activeTimer = player.hasSuperShopSkill ? player.superShopSkillCooldownTimer
+      : (player.hasWarriorSkill && !player.superRebirth) ? player.warriorSkillCooldownTimer
+      : (player.hasChoiMoonSkill && !player.superRebirth) ? player.choiSkillCooldownTimer
+      : player.itemCooldownTimer;
+    let icd = slotItem.querySelector('.cd');
+    if(activeTimer>0){
+      if(!icd){ icd=document.createElement('div'); icd.className='cd'; slotItem.appendChild(icd); }
+      icd.textContent = Math.ceil(activeTimer);
+    } else if(icd){ icd.remove(); }
+  }
+
+  document.getElementById('fieldNameText').textContent = FIELD_DATA[player.fieldIndex].name;
+  document.getElementById('statPtsText').textContent = player.statPoints>0 ? ('+'+player.statPoints) : '';
+}
+
+/* ---------------- 메인 루프 ---------------- */
+function animate(){
+  if(!gameStarted && !scene) return;
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+
+  if(gameStarted){
+    updatePlayerMovement(dt);
+    updateCombatTimers(dt);
+    updateMonsters(dt);
+    updateProjectiles(dt);
+    updateFieldGuide(dt);
+    if(!fieldBoss){
+      bossRespawnTimer -= dt;
+      if(bossRespawnTimer<=0) spawnFieldBoss();
+    }
+    updateBossCooldownUI();
+    sendMyPosition(dt);
+    sendMyMonsterState(dt);
+  }
+  updateRemotePlayersInterp(dt);
+  updateRemoteMonstersInterp(dt);
+  updateFloatingSprites(dt);
+  updateCamera(dt);
+
+  renderer.render(scene, camera);
+}
+
+function updatePlayerMovement(dt){
+  if(player.rolling){
+    player.rollTimer -= dt;
+    const dist = player.speed*2.6*dt;
+    playerGroup.position.addScaledVector(player.rollDir, dist);
+    playerGroup.rotation.x += dt*18;
+    combatTargets().forEach(m=>{
+      if(!player._rollHitSet.has(m)){
+        if(m.mesh.position.distanceTo(playerGroup.position)<1.7){
+          player._rollHitSet.add(m);
+          damageMonster(m, player.atk*player.buffAtkMult*1.6);
+          spawnParticleBurst(m.mesh.position, 0xffce54, 10, {spread:3, size:0.14, life:0.4});
+          gainAwaken(8);
+        }
+      }
+    });
+    if(player.rollTimer<=0){
+      player.rolling=false; player.invulnerable=false; playerGroup.rotation.x=0;
+    }
+    clampToWorld();
+    return;
+  }
+
+  const mv = getCameraRelativeMoveDir();
+  if(mv.lengthSq()>0){
+    const speedMult = player.awakenActive?1.35:1;
+    playerGroup.position.addScaledVector(mv, player.speed*speedMult*dt);
+    faceDirection(mv);
+  }
+  clampToWorld();
+}
+
+function clampToWorld(){
+  const lim=140;
+  playerGroup.position.x = Math.max(-lim,Math.min(lim,playerGroup.position.x));
+  playerGroup.position.z = Math.max(-lim,Math.min(lim,playerGroup.position.z));
+}
+
+function updateCombatTimers(dt){
+  if(player.swingTimer>0) player.swingTimer-=dt;
+  if(player.skillCooldownTimer>0){ player.skillCooldownTimer-=dt; updateHUD(); }
+  if(player.itemCooldownTimer>0){ player.itemCooldownTimer-=dt; updateHUD(); }
+  if(player.warriorSkillCooldownTimer>0){ player.warriorSkillCooldownTimer-=dt; updateHUD(); }
+  if(player.choiSkillCooldownTimer>0){ player.choiSkillCooldownTimer-=dt; updateHUD(); }
+  if(player.superShopSkillCooldownTimer>0){ player.superShopSkillCooldownTimer-=dt; updateHUD(); }
+  if(player.buffAtkTimer>0){
+    player.buffAtkTimer-=dt;
+    if(player.buffAtkTimer<=0) player.buffAtkMult=1;
+  }
+  if(player.awakenActive){
+    player.awakenTimer-=dt;
+    const pulse = 1+Math.sin(performance.now()*0.01)*0.08;
+    playerGroup.scale.setScalar(1.12*pulse);
+    if(!player._awakenMult){ player._awakenMult=true; player.atk*=1.6; }
+    if(player.awakenTimer<=0){
+      player.awakenActive=false;
+      playerGroup.scale.setScalar(1);
+      player.atk/=1.6;
+      player._awakenMult=false;
+      updateHUD();
+    }
+  }
+}
+
+// 몬스터가 지금 쫓아가야 할 대상의 위치를 계산.
+// 마지막으로 자신을 때린 사람이 (나 자신이 아니라) 같은 방의 다른 플레이어라면 그 사람을 쫓고,
+// 그게 아니거나 그 사람이 이미 나갔다면 원래대로 이 몬스터의 주인(로컬 플레이어)을 쫓는다.
+function monsterChaseTargetInfo(m){
+  if(m.lastAttackerId && m.lastAttackerId!=='self'){
+    const rp = mpOtherPlayers[m.lastAttackerId];
+    if(rp && rp.mesh && rp.mesh.parent){
+      return { pos: rp.mesh.position, id: m.lastAttackerId };
+    }
+  }
+  return { pos: playerGroup.position, id: 'self' };
+}
+
+// 몬스터의 공격을 추격 대상에게 실제로 적용.
+// 대상이 로컬 플레이어(나)면 바로 hp를 깎고, 다른 플레이어면 서버를 거쳐 그 사람 클라이언트에 요청만 보낸다
+// (몬스터는 owner 클라이언트에서만 시뮬레이션되므로 원격 대상의 hp는 이 클라이언트가 직접 깎을 수 없음).
+function applyMonsterDamageToTarget(target, dmg){
+  if(target.id==='self'){
+    damagePlayer(dmg);
+  } else if(mpSocket && mpSocket.connected){
+    mpSocket.emit('mpMonsterAttackPlayer', { targetId: target.id, dmg });
+    spawnFloatingText(target.pos, '-'+Math.round(dmg), {color:'#ff5566', size:32}, 0.7);
+  }
+}
+
+function updateMonsters(dt){
+  const now = performance.now()*0.001;
+  monsters.forEach(m=>{
+    if(m.flashTimer>0){
+      m.flashTimer-=dt;
+      m.mesh.userData.body.material.emissive = new THREE.Color(0xffffff);
+      m.mesh.userData.body.material.emissiveIntensity = m.flashTimer>0?0.8:0;
+    }
+    // 살아있는 느낌을 주는 아이들 바운스와 오라 회전
+    const bob = Math.sin(now*2.4 + (m.mesh.userData.bobPhase||0));
+    m.mesh.position.y = Math.max(0, bob*0.06);
+    if(m.mesh.userData.groundAura) m.mesh.userData.groundAura.rotation.z += dt*1.4;
+    if(m.mesh.userData.aura) m.mesh.userData.aura.rotation.z -= dt*1.0;
+    if(m.mesh.userData.wings){
+      const flap = Math.sin(now*7)*0.35;
+      m.mesh.userData.wings.forEach(w=>{ w.rotation.x = flap; });
+    }
+    if(m.mesh.userData.spinBody && m.mesh.userData.body){
+      m.mesh.userData.body.rotation.y += dt*1.4;
+      m.mesh.userData.body.rotation.x += dt*0.7;
+    }
+    if(m.mesh.userData.fieldDecor){
+      m.mesh.userData.fieldDecor.forEach(d=>{
+        if(d.userData.orbitR!=null){
+          const t = now*d.userData.orbitSpeed + d.userData.orbitPhase;
+          d.position.set(Math.cos(t)*d.userData.orbitR, d.userData.orbitY+Math.sin(t*2)*0.1, Math.sin(t)*d.userData.orbitR);
+        } else if(d.userData.spin){ d.rotation.y += dt*2.2; d.rotation.x += dt*1.1; }
+        else if(d.userData.spinZ){ d.rotation.z += dt*1.3; }
+        else if(d.userData.sway){ d.rotation.z = Math.cos(now*2+d.userData.swayPhase)*0.6; d.rotation.x = Math.sin(now*2+d.userData.swayPhase)*0.6; }
+        else if(d.userData.drift){ d.position.y += Math.sin(now*1.6+d.userData.driftPhase)*0.003; }
+      });
+    }
+    const chase = monsterChaseTargetInfo(m);
+    const chasePos = chase.pos;
+    const d = m.mesh.position.distanceTo(chasePos);
+    const atkRange = 1.9;
+    if(m.ranged){
+      const preferredRange = 9;
+      if(d>preferredRange+1.5){
+        const dir = new THREE.Vector3().subVectors(chasePos, m.mesh.position).normalize();
+        m.mesh.position.addScaledVector(dir, m.speed*dt);
+        m.mesh.rotation.y = Math.atan2(dir.x,dir.z);
+      } else if(d<preferredRange-1.5){
+        const dir = new THREE.Vector3().subVectors(m.mesh.position, chasePos).normalize();
+        m.mesh.position.addScaledVector(dir, m.speed*0.6*dt);
+        m.mesh.rotation.y = Math.atan2(-dir.x,-dir.z);
+      } else {
+        m.mesh.rotation.y = Math.atan2(chasePos.x-m.mesh.position.x, chasePos.z-m.mesh.position.z);
+      }
+      m.rangedCooldown -= dt;
+      if(m.rangedCooldown<=0 && d<=preferredRange+3){
+        m.rangedCooldown = 1.6;
+        fireMonsterDart(m, chase);
+      }
+      return;
+    }
+    if(d>atkRange){
+      const dir = new THREE.Vector3().subVectors(chasePos, m.mesh.position).normalize();
+      m.mesh.position.addScaledVector(dir, m.speed*dt);
+      m.mesh.rotation.y = Math.atan2(dir.x,dir.z);
+    } else {
+      m.atkCooldown -= dt;
+      if(m.atkCooldown<=0){
+        m.atkCooldown = 1.1;
+        applyMonsterDamageToTarget(chase, m.atk);
+      }
+    }
+  });
+}
+
+/* 원거리 종족 몬스터가 발사하는 작은 기운탄 */
+function fireMonsterDart(m, chase){
+  chase = chase || monsterChaseTargetInfo(m);
+  const dir = new THREE.Vector3().subVectors(chase.pos, m.mesh.position).normalize();
+  const color = m.species && m.species.name==='냉기의' ? 0x8fd6ff : 0x8aff5a;
+  const dart = new THREE.Mesh(new THREE.SphereGeometry(0.22,8,8), new THREE.MeshStandardMaterial({color, emissive:color, emissiveIntensity:1.2}));
+  dart.position.copy(m.mesh.position); dart.position.y=1.1;
+  scene.add(dart);
+  const speed=11, life=1.6;
+  const start = performance.now();
+  (function step(){
+    const t=(performance.now()-start)/1000;
+    if(t>=life){ scene.remove(dart); return; }
+    dart.position.addScaledVector(dir, speed*0.016);
+    if(dart.position.distanceTo(chase.pos)<1.2){
+      scene.remove(dart);
+      applyMonsterDamageToTarget(chase, m.atk*0.8);
+      return;
+    }
+    requestAnimationFrame(step);
+  })();
+}
+
+function closestPointOnSegment(a,b,p){
+  const ab = new THREE.Vector3().subVectors(b,a);
+  const len2 = ab.lengthSq();
+  if(len2<0.0001) return a.clone();
+  let t = new THREE.Vector3().subVectors(p,a).dot(ab)/len2;
+  t = Math.max(0, Math.min(1, t));
+  return a.clone().addScaledVector(ab, t);
+}
+
+function updateProjectiles(dt){
+  for(let i=projectiles.length-1;i>=0;i--){
+    const p = projectiles[i];
+    p.life -= dt;
+    // 목표를 향해 서서히 방향을 트는 유도 기능 - 몬스터가 움직여도 빗나가지 않도록 함
+    if(p.homing && p.target && p.target.mesh && p.target.mesh.parent && p.target.hp>0){
+      const toTarget = new THREE.Vector3().subVectors(p.target.mesh.position, p.mesh.position);
+      toTarget.y = 0;
+      if(toTarget.lengthSq()>0.0001){
+        toTarget.normalize();
+        p.dir.lerp(toTarget, Math.min(1, dt*7)).normalize();
+      }
+    }
+    const prevPos = p.mesh.position.clone();
+    p.mesh.position.addScaledVector(p.dir, p.speed*dt);
+    p.mesh.rotation.y += dt*10;
+    p.mesh.rotation.x += dt*4;
+    const hitR = p.hitRadius || 1.1;
+    combatTargets().forEach(m=>{
+      if(!p.hitSet.has(m)){
+        // 이전 위치~현재 위치 사이 경로로 판정해 빠른 이동에도 명중이 씹히지 않도록 함
+        const closest = closestPointOnSegment(prevPos, p.mesh.position, m.mesh.position);
+        if(closest.distanceTo(m.mesh.position) < hitR){
+          p.hitSet.add(m);
+          if(p.explosive){
+            triggerExplosion(m.mesh.position.clone(), p.explodeR||6, p.dmg);
+            p.life = 0;
+          } else {
+            damageMonster(m, p.dmg, {crit:true});
+            spawnShockRing(m.mesh.position, 0xff7a3d, 2.2);
+            spawnParticleBurst(m.mesh.position, 0xffb060, 12, {spread:3.5, size:0.16});
+          }
+        }
+      }
+    });
+    if(p.life<=0){
+      scene.remove(p.mesh);
+      projectiles.splice(i,1);
+    }
+  }
+}
+
+function updateFloatingSprites(dt){
+  for(let i=floatingSprites.length-1;i>=0;i--){
+    const f = floatingSprites[i];
+    if(f.mode==='rise'){
+      f.life -= dt;
+      f.sprite.position.y += f.riseSpeed*dt;
+      f.sprite.material.opacity = Math.max(0, f.life/f.maxLife);
+      if(f.life<=0){ scene.remove(f.sprite); floatingSprites.splice(i,1); }
+    } else if(f.mode==='fly'){
+      f.t += dt/0.55;
+      if(f.t>=1){
+        f.sprite.position.copy(f.to); f.sprite.position.y+=1.7;
+        if(f.onArrive){ f.onArrive(); f.onArrive=null; }
+        scene.remove(f.sprite);
+        floatingSprites.splice(i,1);
+      } else {
+        f.sprite.position.lerpVectors(f.from,f.to,f.t);
+        f.sprite.position.y += 1.7 + Math.sin(f.t*Math.PI)*1.2;
+        f.sprite.scale.setScalar(1+Math.sin(f.t*Math.PI)*0.3);
+      }
+    }
+  }
+}
+
+function updateCamera(dt=0.016){
+  if(!playerGroup) return;
+  const offset = new THREE.Vector3(Math.sin(camAngle)*camDist, camHeight, Math.cos(camAngle)*camDist);
+  const target = new THREE.Vector3().copy(playerGroup.position).add(offset);
+  camera.position.lerp(target, 0.15);
+  if(shakeTime>0){
+    shakeTime = Math.max(0, shakeTime-dt);
+    const falloff = shakeTime>0 ? 1 : 0;
+    camera.position.x += (Math.random()-0.5)*shakeMag*falloff;
+    camera.position.y += (Math.random()-0.5)*shakeMag*0.6*falloff;
+    camera.position.z += (Math.random()-0.5)*shakeMag*falloff;
+    if(shakeTime<=0) shakeMag=0;
+  }
+  const lookAt = new THREE.Vector3().copy(playerGroup.position); lookAt.y+=1.2;
+  camera.lookAt(lookAt);
+}
+
+/* ---------------- 멀티플레이 함수 ---------------- */
+// 참고: 지금 단계에서는 "각자 자기 몬스터를 스폰/전투(골드·경험치 포함)하는 방식은 그대로 두고,
+// 서로의 몬스터도 화면에 같이 보이도록" 만 동기화합니다. 즉 아직 "같은 몬스터를 같이 때려서 나눠 잡는" 것은 아니고,
+// 필드가 여러 명의 몬스터로 붐비는 걸 서로 볼 수 있는 단계입니다. (다음 단계: 진짜 공유 몬스터/공동 전투)
+function connectMultiplayer(classKey){
+  if(mpSocket) return; // 이미 접속되어 있으면 재접속하지 않음
+  if(typeof io === 'undefined'){
+    console.warn('멀티플레이 서버(socket.io)를 찾을 수 없습니다. server.js로 이 파일을 서빙 중인지 확인하세요.');
+    return;
+  }
+  mpSocket = io();
+
+  mpSocket.on('connect', ()=>{
+    mpSocket.emit('mpJoin', {
+      classKey,
+      name: player.name,
+      x:playerGroup.position.x, z:playerGroup.position.z, rotY:playerGroup.rotation.y,
+      hp: Math.round(player.hp), maxHp: Math.round(player.maxHp)
+    });
+  });
+
+  mpSocket.on('mpInit', (data)=>{
+    Object.keys(data.players).forEach(id=>{
+      if(id===mpSocket.id) return;
+      spawnRemotePlayer(id, data.players[id]);
+    });
+    Object.keys(data.monsters||{}).forEach(ownerId=>{
+      if(ownerId===mpSocket.id) return;
+      syncRemoteMonstersForOwner(ownerId, data.monsters[ownerId]);
+    });
+  });
+
+  mpSocket.on('mpPlayerJoined', (p)=>{
+    if(p.id===mpSocket.id) return;
+    spawnRemotePlayer(p.id, p);
+  });
+
+  mpSocket.on('mpPlayerMoved', (p)=>{ updateRemotePlayerTarget(p.id, p); });
+
+  mpSocket.on('mpPlayerLeft', (p)=>{
+    removeRemotePlayer(p.id);
+    clearRemoteMonstersForOwner(p.id);
+  });
+
+  mpSocket.on('mpMonsterState', (data)=>{
+    if(data.ownerId===mpSocket.id) return;
+    syncRemoteMonstersForOwner(data.ownerId, data.monsters||[]);
+  });
+
+  // 다른 플레이어가 "내가 스폰한 몬스터"를 때렸다는 요청이 서버를 거쳐 도착함.
+  // 실제 hp 차감/처치/골드·경험치 지급은 몬스터의 원주인인 이 클라이언트가 그대로 처리한다.
+  mpSocket.on('mpMonsterHitRequest', (data)=>{
+    const m = monsters.find(mm=>mm.netId===data.netId);
+    if(!m) return;
+    const dmg = Math.max(1, Number(data.dmg)||0);
+    damageMonster(m, dmg, {crit:!!data.crit, attackerId:data.attackerId});
+  });
+
+  // 다른 플레이어가 나를 직접(PvP) 때렸다는 요청이 서버를 거쳐 도착함. 내 hp를 실제로 깎는다.
+  mpSocket.on('mpPvpHitRequest', (data)=>{
+    const dmg = Math.max(1, Number(data.dmg)||0);
+    damagePlayer(dmg);
+  });
+
+  // 다른 플레이어가 스폰한 몬스터가, 그 몬스터를 마지막으로 때린 나를 쫓아와 공격했다는 요청.
+  mpSocket.on('mpMonsterAttackPlayerRequest', (data)=>{
+    const dmg = Math.max(1, Number(data.dmg)||0);
+    damagePlayer(dmg);
+  });
+
+  mpSocket.on('disconnect', ()=>{
+    Object.keys(mpOtherPlayers).forEach(removeRemotePlayer);
+    Object.keys(mpRemoteMonsters).forEach(clearRemoteMonstersForOwner);
+  });
+}
+
+function spawnRemotePlayer(id, data){
+  if(mpOtherPlayers[id]) return;
+  const mesh = createPlayerMesh(data.classKey && CLASS_DATA[data.classKey] ? data.classKey : 'hyunjiho', null);
+  mesh.position.set(data.x||0, 0, data.z||0);
+  mesh.rotation.y = data.rotY||0;
+  const label = (data.name && data.name.trim()) || (CLASS_DATA[data.classKey] ? CLASS_DATA[data.classKey].name : '플레이어');
+  const overheadUI = createOverheadUI(label);
+  mesh.add(overheadUI);
+  scene.add(mesh);
+  mpOtherPlayers[id] = {
+    mesh,
+    overheadUI,
+    target: new THREE.Vector3(data.x||0, 0, data.z||0),
+    targetRotY: data.rotY||0,
+    hp: data.hp!=null ? data.hp : 1,
+    maxHp: data.maxHp||1
+  };
+  updateOverheadHp(overheadUI, mpOtherPlayers[id].hp, mpOtherPlayers[id].maxHp);
+}
+
+function updateRemotePlayerTarget(id, data){
+  const rp = mpOtherPlayers[id];
+  if(!rp) return;
+  rp.target.set(data.x, 0, data.z);
+  rp.targetRotY = data.rotY;
+  if(data.hp!=null) rp.hp = data.hp;
+  if(data.maxHp!=null) rp.maxHp = data.maxHp;
+}
+
+function removeRemotePlayer(id){
+  const rp = mpOtherPlayers[id];
+  if(!rp) return;
+  scene.remove(rp.mesh);
+  delete mpOtherPlayers[id];
+}
+
+function updateRemotePlayersInterp(dt){
+  Object.values(mpOtherPlayers).forEach(rp=>{
+    rp.mesh.position.lerp(rp.target, Math.min(1, dt*10));
+    let dRot = rp.targetRotY - rp.mesh.rotation.y;
+    while(dRot>Math.PI) dRot -= Math.PI*2;
+    while(dRot<-Math.PI) dRot += Math.PI*2;
+    rp.mesh.rotation.y += dRot * Math.min(1, dt*10);
+    updateOverheadHp(rp.overheadUI, rp.hp, rp.maxHp);
+  });
+}
+
+function sendMyPosition(dt){
+  if(!mpSocket || !mpSocket.connected || !playerGroup) return;
+  mpSendTimer += dt;
+  if(mpSendTimer < MP_SEND_INTERVAL) return;
+  mpSendTimer = 0;
+  mpSocket.emit('mpMove', {
+    x:playerGroup.position.x, z:playerGroup.position.z, rotY:playerGroup.rotation.y,
+    hp: Math.round(player.hp), maxHp: Math.round(player.maxHp)
+  });
+}
+
+/* ---------------- 몬스터 동기화 ---------------- */
+// 내가 스폰한 몬스터들의 가벼운 상태(위치/HP/종류)를 서버로 보내면,
+// 같은 방의 다른 사람들 화면에 "구경용" 몬스터로 똑같이 그려짐.
+function sendMyMonsterState(dt){
+  if(!mpSocket || !mpSocket.connected) return;
+  mpMonsterSendTimer += dt;
+  if(mpMonsterSendTimer < MP_MONSTER_SEND_INTERVAL) return;
+  mpMonsterSendTimer = 0;
+  const payload = monsters.filter(m=>m.netId).map(m=>({
+    id: m.netId,
+    x: m.mesh.position.x, z: m.mesh.position.z, rotY: m.mesh.rotation.y,
+    hp: m.hp, maxHp: m.maxHp, level: m.level,
+    speciesIdx: m.species ? MONSTER_SPECIES.indexOf(m.species) : -1,
+    isBoss: !!m.isBoss, fieldIndex: player.fieldIndex,
+  }));
+  mpSocket.emit('mpMonsterState', { monsters: payload });
+}
+
+// ownerId(다른 플레이어)가 보낸 몬스터 목록과 내가 화면에 그리고 있는 걸 비교해서
+// 새로 생긴 건 만들고, 사라진 건 지우고, 남은 건 갱신함
+function syncRemoteMonstersForOwner(ownerId, list){
+  if(!mpRemoteMonsters[ownerId]) mpRemoteMonsters[ownerId] = {};
+  const bucket = mpRemoteMonsters[ownerId];
+  const seen = new Set();
+  (list||[]).forEach(data=>{
+    seen.add(data.id);
+    const existing = bucket[data.id];
+    if(existing){
+      existing.target.set(data.x, 0, data.z);
+      existing.targetRotY = data.rotY||0;
+      existing.hp = data.hp; existing.maxHp = data.maxHp;
+    } else {
+      spawnRemoteMonster(ownerId, data);
+    }
+  });
+  Object.keys(bucket).forEach(id=>{
+    if(!seen.has(id)){ scene.remove(bucket[id].mesh); delete bucket[id]; }
+  });
+}
+
+function spawnRemoteMonster(ownerId, data){
+  let g;
+  if(data.isBoss){
+    const field = FIELD_DATA[data.fieldIndex] || FIELD_DATA[0];
+    g = createBossMesh(data.level, field.boss.color);
+    g.scale.setScalar(field.boss.scale);
+  } else {
+    const species = (data.speciesIdx>=0 && MONSTER_SPECIES[data.speciesIdx]) ? MONSTER_SPECIES[data.speciesIdx] : MONSTER_SPECIES[0];
+    g = createMonsterMesh(data.level, { species, fieldIndex:data.fieldIndex });
+  }
+  g.position.set(data.x||0, 0, data.z||0);
+  g.rotation.y = data.rotY||0;
+  scene.add(g);
+  mpRemoteMonsters[ownerId][data.id] = {
+    mesh: g,
+    target: new THREE.Vector3(data.x||0, 0, data.z||0),
+    targetRotY: data.rotY||0,
+    hp: data.hp, maxHp: data.maxHp,
+    atk: 0, speed: 0, isBoss: !!data.isBoss,
+    __remote: true, __ownerId: ownerId, __netId: data.id
+  };
+}
+
+function clearRemoteMonstersForOwner(ownerId){
+  const bucket = mpRemoteMonsters[ownerId];
+  if(!bucket) return;
+  Object.values(bucket).forEach(rm=>scene.remove(rm.mesh));
+  delete mpRemoteMonsters[ownerId];
+}
+
+function updateRemoteMonstersInterp(dt){
+  Object.values(mpRemoteMonsters).forEach(bucket=>{
+    Object.values(bucket).forEach(rm=>{
+      rm.mesh.position.lerp(rm.target, Math.min(1, dt*8));
+      let dRot = rm.targetRotY - rm.mesh.rotation.y;
+      while(dRot>Math.PI) dRot -= Math.PI*2;
+      while(dRot<-Math.PI) dRot += Math.PI*2;
+      rm.mesh.rotation.y += dRot * Math.min(1, dt*8);
+    });
+  });
+}
+
+/* ---------------- 시작 ---------------- */
+buildSelectScreen();
+(function checkSavedGame(){
+  const saved = loadSavedGame();
+  if(saved && saved.classKey){
+    const btn = document.getElementById('continueBtn');
+    btn.style.display='inline-block';
+    btn.textContent = `이어하기 (${CLASS_DATA[saved.classKey]?CLASS_DATA[saved.classKey].name:''} Lv.${saved.level||1})`;
+    if(saved.name){
+      const nickInput = document.getElementById('nicknameInput');
+      if(nickInput) nickInput.value = saved.name;
+    }
+  }
+})();
+</script>
+</body>
+</html>
